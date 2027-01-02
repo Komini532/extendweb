@@ -1,0 +1,177 @@
+package content
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/komini532/extendweb/server/internal/battle"
+)
+
+var tags = []string{"attack", "charge", "guard", "none", "enemy"}
+
+// 働きごとに、書いてよい時期。ここにない組み合わせは、戦闘処理が見ないので誤りとする。
+type timing map[string][]string
+
+var (
+	skillEffects = timing{
+		battle.DoGrant:     {battle.AtOnAttack, battle.AtAfterAction},
+		battle.DoDispel:    {battle.AtAfterAction},
+		battle.DoLifesteal: {battle.AtAfterAction},
+	}
+	gearEffects = timing{
+		battle.DoModifier: {battle.AtPassive},
+		battle.DoLoseHP:   {battle.AtAfterAction},
+	}
+)
+
+func (l *loader) checkRules(r Rules) {
+	const file = "rules.toml"
+	if r.Level.Cap < 1 || len(r.Level.Need) != r.Level.Cap-1 {
+		l.fail(file, "レベル", "need", "need は cap より1つ少ない %d 個が必要だが、%d 個ある", r.Level.Cap-1, len(r.Level.Need))
+	}
+	for i, n := range r.Level.Need {
+		if n <= 0 {
+			l.fail(file, "レベル", "need", "%d 番目が正の数でない", i+1)
+		}
+	}
+	if r.Level.Base <= 0 || r.Level.GrowthBP < 0 {
+		l.fail(file, "レベル", "base", "base は正、growth_bp は 0 以上にする")
+	}
+	if r.HabitBP < 0 || r.HabitBP > 10000 {
+		l.fail(file, "癖", "habit_bp", "0〜10000 にする: %d", r.HabitBP)
+	}
+	b := r.Battle
+	if b.StackBP <= 0 || b.LuckMulBP <= 0 || b.LuckBaseBP < 0 || b.LuckStepBP < 0 || b.RerunStepBP < 0 || b.RerunMax < 0 {
+		l.fail(file, "戦闘", "battle", "負の値か、0 にできない値がある")
+	}
+	if b.RerunStepBP*b.RerunMax >= 10000 {
+		l.fail(file, "戦闘", "rerun_max", "再行動が必ず起きて、ターンが終わらなくなる")
+	}
+}
+
+func (l *loader) checkBuffs(buffs []Buff) {
+	const file = "buffs.toml"
+	for _, b := range buffs {
+		if !slices.Contains(battle.Kinds, b.ID) {
+			l.fail(file, "バフ", string(b.ID), "戦闘処理が知らないバフ")
+		}
+	}
+	for _, k := range battle.Kinds {
+		if !slices.ContainsFunc(buffs, func(b Buff) bool { return b.ID == k }) {
+			l.fail(file, "バフ", string(k), "定義がない")
+		}
+	}
+}
+
+func (l *loader) checkSkills(skills []Skill) {
+	const file, kind = "skills.toml", "スキル"
+	for _, s := range skills {
+		if !slices.Contains(tags, s.Tag) {
+			l.fail(file, kind, s.ID, "知らない tag: %q", s.Tag)
+		}
+		if s.HitBP < 0 || s.HitBP > 10000 {
+			l.fail(file, kind, s.ID, "hit_bp は 0〜10000 にする: %d", s.HitBP)
+		}
+		if s.PowerBP < 0 {
+			l.fail(file, kind, s.ID, "power_bp が負: %d", s.PowerBP)
+		}
+		if s.CT < 0 || s.ICT < 0 {
+			l.fail(file, kind, s.ID, "ct か ict が負")
+		}
+		l.checkEffects(file, kind, s.ID, s.Effects, skillEffects)
+	}
+}
+
+func (l *loader) checkEquipment(items []Equipment) {
+	for _, e := range items {
+		l.checkEffects("equipment.toml", "装備", e.ID, e.Effects, gearEffects)
+	}
+}
+
+func (l *loader) checkEffects(file, kind, id string, effects []battle.Effect, allowed timing) {
+	for i, ef := range effects {
+		for _, msg := range effectErrors(ef, allowed) {
+			l.fail(file, kind, id, "%d 番目の効果: %s", i+1, msg)
+		}
+	}
+}
+
+func effectErrors(ef battle.Effect, allowed timing) (errs []string) {
+	add := func(format string, args ...any) { errs = append(errs, fmt.Sprintf(format, args...)) }
+
+	ats, ok := allowed[ef.Do]
+	switch {
+	case !slices.Contains(battle.Dos, ef.Do):
+		add("知らない do: %q", ef.Do)
+	case !ok:
+		add("ここには書けない do: %q", ef.Do)
+	case !slices.Contains(battle.Ats, ef.At):
+		add("知らない at: %q", ef.At)
+	case !slices.Contains(ats, ef.At):
+		add("%q は at = %q では働かない", ef.Do, ef.At)
+	}
+	if ef.Chance < 0 || ef.Chance > 10000 || ef.AgainBP < 0 || ef.AgainBP > 10000 {
+		add("chance_bp と again_bp は 0〜10000 にする")
+	}
+	if ef.Count < 0 || ef.Turns < 0 || ef.Cap < 0 || ef.BP < 0 {
+		add("count、turns、cap、bp は 0 以上にする")
+	}
+	if !slices.Contains(battle.Scales, ef.Scale) {
+		add("知らない scale: %q", ef.Scale)
+	}
+
+	switch ef.Do {
+	case battle.DoGrant:
+		spans := 0
+		for _, on := range []bool{ef.Turns > 0, ef.Instant, ef.Lasting} {
+			if on {
+				spans++
+			}
+		}
+		if spans != 1 {
+			add("turns、instant、lasting のうち、ちょうど1つを書く")
+		}
+		if onAttack := ef.At == battle.AtOnAttack; onAttack && !ef.Instant {
+			add("on_attack の付与は instant にする")
+		}
+		if ef.Instant && (ef.Foe || !slices.Contains([]string{battle.AtOnAttack, battle.AtAfterAction, battle.AtOnSupport}, ef.At)) {
+			add("instant は、自分の行動の効果にだけ書ける")
+		}
+		if (ef.Scale == "") == (ef.Count == 0) || (ef.Scale == "") != (ef.Cap == 0) {
+			add("count か、scale と cap の組の、どちらか一方を書く")
+		}
+		if !slices.Contains(battle.Kinds, ef.Kind) || ef.Kind == battle.Barrier {
+			add("付与できない kind: %q", ef.Kind)
+		}
+	case battle.DoModifier:
+		if !slices.Contains([]battle.Kind{battle.AtkUp, battle.AtkDown, battle.DefUp, battle.DefDown}, ef.Kind) || ef.Count == 0 {
+			add("modifier は、攻撃か防御の kind と count を書く: %q", ef.Kind)
+		}
+	case battle.DoHeal, battle.DoLoseHP, battle.DoLifesteal, battle.DoReflect, battle.DoBarrier:
+		if ef.BP == 0 {
+			add("bp を書く")
+		}
+	}
+	errs = append(errs, condErrors(ef.When)...)
+	return errs
+}
+
+func condErrors(c battle.Cond) (errs []string) {
+	add := func(format string, args ...any) { errs = append(errs, fmt.Sprintf(format, args...)) }
+	for _, k := range []battle.Kind{c.SelfHas, c.FoeHas, c.FoeLacks} {
+		if k != "" && !slices.Contains(battle.Kinds, k) {
+			add("条件に知らないバフ: %q", k)
+		}
+	}
+	if c.TurnMod < 0 || (c.TurnMod == 0) != (len(c.TurnRem) == 0) ||
+		slices.ContainsFunc(c.TurnRem, func(r int) bool { return r < 0 || r >= c.TurnMod }) {
+		add("turn_rem は、0 以上 turn_mod 未満の数を1つ以上書く")
+	}
+	if c.TurnMax < 0 || c.LockedSkillsMin < 0 {
+		add("turn_max と locked_skills_min は 0 以上にする")
+	}
+	if c.HPMinBP < 0 || c.HPMinBP > 10000 || c.HPMaxBP < 0 || c.HPMaxBP > 10000 {
+		add("hp_min_bp と hp_max_bp は 0〜10000 にする")
+	}
+	return errs
+}

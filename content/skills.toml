@@ -1,0 +1,140 @@
+# プレイヤーが使うスキル。
+# power_bp は威力（0 なら攻撃しない）、hit_bp は命中。「この攻撃時」は on_attack と instant で書く。
+
+[[skill]]
+id = "attack"
+name = "通常攻撃"
+text = "なし"
+tag = "none"
+power_bp = 10000
+hit_bp = 10000
+
+[[skill]]
+id = "rising"
+name = "ライジング"
+text = "自分に「攻撃力(上昇)」+1（2ターン）。この攻撃後、「再行動」+6（即時）"
+tag = "attack"
+power_bp = 5000
+hit_bp = 10000
+ct = 1
+effects = [
+  { at = "after_action", do = "grant", kind = "atk_up", count = 1, turns = 2 },
+  { at = "after_action", do = "grant", kind = "rerun", count = 6, instant = true },
+]
+
+[[skill]]
+id = "guard_break"
+name = "ガードブレイク"
+text = "相手に「防御力(低下)」+1（3ターン）。相手が「防御力(低下)」を持っている場合、この攻撃時、「攻撃力(上昇)」+2（即時）"
+tag = "attack"
+power_bp = 8000
+hit_bp = 10000
+ct = 1
+effects = [
+  { at = "on_attack", do = "grant", when = { foe_has = "def_down" }, kind = "atk_up", count = 2, instant = true },
+  { at = "after_action", do = "grant", foe = true, kind = "def_down", count = 1, turns = 3 },
+]
+
+[[skill]]
+id = "target"
+name = "ターゲット"
+text = "この攻撃時、「運(上昇)」+5（即時）"
+tag = "attack"
+power_bp = 8000
+hit_bp = 10000
+ct = 3
+effects = [{ at = "on_attack", do = "grant", kind = "luck", count = 5, instant = true }]
+
+[[skill]]
+id = "overdrive"
+name = "オーバードライブ"
+text = "相手の持つ有利な地力バフを1つ解除"
+tag = "attack"
+power_bp = 20000
+hit_bp = 10000
+ct = 5
+ict = 4
+effects = [{ at = "after_action", do = "dispel", foe = true }]
+
+[[skill]]
+id = "charge"
+name = "溜める"
+text = "自分に「溜め」+3（3ターン）"
+tag = "charge"
+hit_bp = 10000
+effects = [{ at = "after_action", do = "grant", kind = "charge", count = 3, turns = 3 }]
+
+[[skill]]
+id = "afterglow"
+name = "衝撃・再燃"
+text = "自分が「溜め」を持っている場合、攻撃の後、「溜め」+3（3ターン）"
+tag = "charge"
+power_bp = 10000
+hit_bp = 10000
+ct = 3
+effects = [{ at = "after_action", do = "grant", when = { self_has = "charge" }, kind = "charge", count = 3, turns = 3 }]
+
+[[skill]]
+id = "hammer_fall"
+name = "槌の滝"
+text = "この攻撃時、「運(上昇)」+4（即時）"
+tag = "charge"
+power_bp = 14000
+hit_bp = 7000
+ct = 3
+effects = [{ at = "on_attack", do = "grant", kind = "luck", count = 4, instant = true }]
+
+[[skill]]
+id = "deer_scare"
+name = "大鹿威し"
+text = "自分が「溜め」を持っている場合、相手に「防御力(低下)」+4（3ターン）"
+tag = "charge"
+power_bp = 20000
+hit_bp = 10000
+ct = 5
+ict = 4
+effects = [{ at = "after_action", do = "grant", when = { self_has = "charge" }, foe = true, kind = "def_down", count = 4, turns = 3 }]
+
+[[skill]]
+id = "shield"
+name = "シールド"
+text = "「防御力(上昇)」+3（ターン中のみ）。「防御力(上昇)」+2（2ターン）"
+tag = "guard"
+hit_bp = 10000
+ct = 1
+effects = [
+  { at = "after_action", do = "grant", kind = "def_up", count = 3, turns = 1 },
+  { at = "after_action", do = "grant", kind = "def_up", count = 2, turns = 2 },
+]
+
+[[skill]]
+id = "counter"
+name = "カウンター"
+text = "後攻になる。発動までに攻撃を受けた場合、この攻撃時、「攻撃力(上昇)」+5（即時）"
+tag = "guard"
+power_bp = 5000
+hit_bp = 10000
+ct = 2
+acts_last = true
+effects = [{ at = "on_attack", do = "grant", when = { hit_this_turn = true }, kind = "atk_up", count = 5, instant = true }]
+
+[[skill]]
+id = "steal"
+name = "スティール"
+text = "与えたダメージの 30% 分、HP を回復する。残り HP を超えた分は含めない"
+tag = "guard"
+power_bp = 8000
+hit_bp = 10000
+ct = 3
+effects = [{ at = "after_action", do = "lifesteal", bp = 3000 }]
+
+[[skill]]
+id = "sanctuary"
+name = "サンクチュアリ"
+text = "「防御力(上昇)」+3（3ターン）"
+tag = "guard"
+power_bp = 20000
+hit_bp = 10000
+ct = 5
+ict = 4
+effects = [{ at = "after_action", do = "grant", kind = "def_up", count = 3, turns = 3 }]
