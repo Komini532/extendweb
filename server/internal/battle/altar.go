@@ -29,13 +29,18 @@ func Altar(r Rules, sp Spec, skillID string, rng Rand) (Shot, error) {
 // Estimate は、いま使ったときのダメージを見積もる。必ず当たり、確率の効果と運は外れるとみなす。
 // 攻撃しないスキルは 0。状態は書き換えない。
 func Estimate(cfg *Config, s *State, side int, skillID string) int64 {
-	next := s.clone()
+	// 「行動前」の効果はバフを足すだけなので、表は写さず、足したときに元の配列へ書かないようにする
+	next := *s
+	for i := range next.Sides {
+		next.Sides[i].Buffs = slices.Clip(next.Sides[i].Buffs)
+	}
 	e := &engine{cfg: cfg, s: &next, rng: unlucky{}}
 	sk := e.skill(side, skillID)
 	if sk.PowerBP == 0 {
 		return 0
 	}
-	_, dmg, _ := e.strike(e.prepare(side, sk))
+	e.fireSkill(AtBeforeAction, side, sk.ID)
+	_, dmg, _ := e.strike(&action{side: side, skill: sk, pre: next, hit: true})
 	return dmg
 }
 

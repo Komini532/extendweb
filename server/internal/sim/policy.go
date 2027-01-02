@@ -174,9 +174,11 @@ func (setup) Battle(cfg *battle.Config, s *battle.State, side int, _ battle.Rand
 	switch {
 	case kill != "":
 		return kill
+	case charge >= fullCharge: // 守っている間に溜めが切れないよう、先に撃つ
+		return best
 	case threat >= danger && battle.FoeToAct(s, side) && slices.Contains(usable, guardSkill):
 		return guardSkill
-	case charge < fullCharge && slices.Contains(usable, chargeSkill) && bestDamage < foeHP/2:
+	case slices.Contains(usable, chargeSkill) && bestDamage < foeHP/2:
 		return chargeSkill
 	}
 	return best

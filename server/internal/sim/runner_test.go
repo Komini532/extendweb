@@ -168,6 +168,10 @@ func TestSetupBattleRules(t *testing.T) {
 			s.Sides[0].Buffs = []battle.Buff{{Kind: battle.Charge, Slot: battle.Might, Count: 6, Turns: 3}}
 			s.Sides[0].Locked = map[string]int{}
 		}, "deer_scare"},
+		{"溜めきったら、守るより先に撃つ", 0, func(s *battle.State) {
+			s.Sides[0].Buffs = []battle.Buff{{Kind: battle.Charge, Slot: battle.Might, Count: 6, Turns: 3}}
+			s.Sides[1].Buffs = strong
+		}, "attack"},
 		{"半分を削れるなら溜めない", 0, func(s *battle.State) { s.Sides[1].HP = 150 }, "attack"},
 	}
 	for _, tc := range cases {
@@ -207,6 +211,17 @@ func TestNaiveDealNeedsHP(t *testing.T) {
 	s := &run.State{MaxHP: 10000, HP: 1500, Event: run.EventDeal}
 	for range 50 {
 		eq(t, Naive.Event(c, s, rng), run.OptDecline)
+	}
+}
+
+// 溜め型どうしが、守りと溜めだけを繰り返して終わらない、ということがない。
+func TestChargeMirrorAttacks(t *testing.T) {
+	c := loadCatalog(t)
+	d := Duel(c, chargeStyle.player, chargeStyle.player, chargeStyle.policy, chargeStyle.policy, 200, 1)
+	for i, n := range d.Gear.Hits {
+		if n < 200*3 {
+			t.Errorf("向き %d の攻撃が少ない: 200 戦で %d 回", i, n)
+		}
 	}
 }
 
