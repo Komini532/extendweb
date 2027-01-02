@@ -1,6 +1,10 @@
 package battle
 
-import "github.com/komini532/extendweb/server/internal/number"
+import (
+	"slices"
+
+	"github.com/komini532/extendweb/server/internal/number"
+)
 
 // action は、処理している1つの行動。
 type action struct {
@@ -9,6 +13,7 @@ type action struct {
 	pre     State  // 行動の直前の状態。条件と倍率はこれで決める
 	instant []Buff // この行動にだけ働くバフ
 	hit     bool
+	dealt   int64 // 実際に減らした相手の HP
 }
 
 // act は1人の行動を処理し、再行動が当たったかを返す。
@@ -22,17 +27,27 @@ func (e *engine) act(side int, sk Skill) bool {
 	if sk.CT > 0 {
 		me.Locked[sk.ID] = sk.CT + 1
 	}
-	if sk.PowerBP > 0 {
+	attacks := sk.PowerBP > 0
+	if attacks {
 		me.AttackUses++
 		e.attack(a)
-		if e.s.Over {
-			return false
-		}
 	}
+	if e.s.Sides[1-side].HP == 0 { // 倒した。自分の HP に関わる効果だけを済ませる
+		e.apply(a, AtAfterAction, DoLifesteal)
+		e.apply(a, AtAfterAction, DoLoseHP)
+		e.over(side)
+		return false
+	}
+	e.apply(a, AtAfterAction, DoLifesteal)
+	if attacks {
+		me.Buffs = slices.DeleteFunc(me.Buffs, func(b Buff) bool { return b.Kind == Charge })
+	}
+	e.apply(a, AtAfterAction, DoDispel)
 	e.apply(a, AtAfterAction, DoGrant)
-	if sk.PowerBP == 0 {
+	if !attacks {
 		e.apply(a, AtOnSupport, DoGrant)
 	}
+	e.apply(a, AtAfterAction, DoLoseHP)
 	return e.rerun(a)
 }
 
@@ -46,21 +61,34 @@ func (e *engine) attack(a *action) {
 	r := e.cfg.Rules
 	me, foe := &a.pre.Sides[a.side], &a.pre.Sides[1-a.side]
 	lucky := roll(e.rng, r.LuckBaseBP+r.LuckStepBP*(count(me.Buffs, Luck)+count(a.instant, Luck)))
+	atkGear := e.gear(&a.pre, a.side, a.skill.ID, AtkUp, AtkDown)
+	defGear := e.gear(&a.pre, 1-a.side, "", DefUp, DefDown)
 	dmg := damage(r, strike{
 		Attack:  e.cfg.Sides[a.side].Attack,
 		PowerBP: a.skill.PowerBP,
-		Atk:     append(a.instant, me.Buffs...),
-		Def:     foe.Buffs,
+		Atk:     slices.Concat(a.instant, me.Buffs, atkGear),
+		Def:     slices.Concat(foe.Buffs, defGear),
 		Lucky:   lucky,
 	})
 	target := &e.s.Sides[1-a.side]
+	before := target.HP
 	target.HP = number.Add(target.HP, -dmg)
 	target.HitThisTurn = true
-	dead := target.HP == 0
-	e.emit(Event{Type: EvHit, Side: a.side, Skill: a.skill.ID, Damage: dmg, Lucky: lucky, Final: dead})
-	if dead {
-		e.over(a.side)
+	a.dealt = before - target.HP
+	e.emit(Event{
+		Type: EvHit, Side: a.side, Skill: a.skill.ID, Damage: dmg, Lucky: lucky, Final: target.HP == 0,
+		Gear: [2]int{count(atkGear, AtkUp) - count(atkGear, AtkDown), count(defGear, DefUp) - count(defGear, DefDown)},
+	})
+}
+
+// gear は、いま働いている装備の効果を、枠「装力」のバフとして返す。
+func (e *engine) gear(s *State, side int, skillID string, up, down Kind) (buffs []Buff) {
+	for _, ef := range e.cfg.Sides[side].Gear {
+		if ef.Do == DoModifier && (ef.Kind == up || ef.Kind == down) && Holds(e.cfg, s, side, skillID, ef.When) {
+			buffs = append(buffs, Buff{Kind: ef.Kind, Slot: Gear, Count: ef.Count})
+		}
 	}
+	return
 }
 
 // rerun は行動の直後に再行動を抽選する。
