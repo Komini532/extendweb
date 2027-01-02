@@ -42,7 +42,6 @@
 | スティールの回復量 | 実際に減らした HP の 30%。バリアが受けた分は含めない | 6 |
 | 「攻撃スキルの使用回数」（スギナ） | 通常攻撃を含む、威力を持つ行動すべてを数える。外れても数える | 7 |
 | 「バフの種類」（迷子の鈴） | バリア、溜め、運、再行動も1種類と数える。「即時」は付いた扱いにしない | 6 |
-| 再行動の抽選の時期 | そのターンの両者の行動が終わった後。両者とも当たれば、両者がもう一度選ぶ | 4 |
 | 割合の端数 | 切り捨てる | 1 |
 | 敵の装備 | ザコ1 懐中時計、ザコ2 財布、ザコ3 鍋、ザコ4 天秤、ザコ5 鈴、ザコ6 サイコロ、強敵 財布、大ボス 懐中時計と財布 | 9 |
 | ステージのザコの並びと HP | Task 10 の表のとおり | 10 |
@@ -129,7 +128,7 @@ func TestCompareRatioNearMax(t *testing.T) { // Review Focus 1
 - [ ] **Step 2: 失敗を確かめる** — `cd server && go test ./internal/number/`。Expected: FAIL（`undefined: New`）
 - [ ] **Step 3: `number.go` を実装する** — `CompareRatio` は `bits.Mul64` で 128 ビットの積を作って比べる。`Portion` は `New(v).Mul(bp, BP).Floor()` でよい
 - [ ] **Step 4: 通ることを確かめる** — 同じコマンド。Expected: `ok`
-- [ ] **Step 5: 「仕様にない点の決め方」を仕様に写す** — 表の各行を、`docs/rpg/spec.md` の該当する章（道中のレベルと強敵は6章と9章、スティール・再行動は7章、迷子の鈴は5章、スギナ・敵の装備・ステージの並びは9章、端数は3章）に1行ずつ書き足す
+- [ ] **Step 5: 「仕様にない点の決め方」を仕様に写す** — 表の各行を、`docs/rpg/spec.md` の該当する章（道中のレベルと強敵は6章と9章、スティールは7章、迷子の鈴は5章、スギナ・敵の装備・ステージの並びは9章、端数は3章）に1行ずつ書き足す
 - [ ] **Step 6: コミット** — `git add server docs/rpg/spec.md && git commit -m "feat: 上限つきの倍率計算を追加"`
 
 ---
@@ -234,11 +233,13 @@ type State struct {
 	Turn, Step int     // どちらも1から
 	FirstLead  int     // 1ターン目に先に動く側
 	Awaiting   [2]bool // 行動を選ぶ番か
+	Queued     []Queued // 選び終えて、まだ起きていない行動。起きる順。相手の画面へ送ってはいけない
 	Sides      [2]Fighter
 	Solo       bool    // 祭壇。相手がいない
 	Over       bool
 	Winner     int
 }
+type Queued struct { Side int; Skill string }
 type Rand interface{ IntN(n int) int } // *rand.Rand が満たす
 type Event struct {
 	Type   string // turn action hit miss heal lose_hp reflect buff dispel endure rerun over
@@ -343,18 +344,19 @@ func TestDamage(t *testing.T) {
 - Consumes: Task 2、3
 - Produces:
   - `func Start(cfg *Config, rng Rand) (State, []Event)`: 先手を `rng.IntN(2)` で決め、`battle_start` と1ターン目の `turn_start` を働かせ、両者を待つ状態にする。ICT を `Locked` に入れる
-  - `func Resolve(cfg *Config, s State, actions [2]string, rng Rand) (State, []Event, error)`: 番でない側は空文字
+  - `func Resolve(cfg *Config, s State, actions [2]string, rng Rand) (State, []Event, error)`: 番でない側は空文字。再行動が当たった所で止まって返り、次の呼び出しで続きから進む
+  - `func FoeToAct(s *State, side int) bool`: 相手がこのターンにまだ動いておらず、自分がこれから選ぶ行動の後に動くか
   - `func Lead(s *State) int`: このターンに先に動く側（`(FirstLead + Turn − 1) % 2`）
   - `func Usable(cfg *Config, s *State, side int) []string`: `Spec.Skills` の並び順
   - `var ErrAction = errors.New("battle: 選べない行動")`（`errors.Is` で判定できるよう包んで返す）
 
 **処理の順**（この順を変えると結果が変わる。以後のタスクもこれに従う）:
 
-1. 1人の行動: `before_action` の付与 → 自分と相手の状態を写し取る（以後の「行動の直前」の判定はこの写しで行う） → 攻撃なら命中の抽選、運の抽選、ダメージ、バリア、`lethal`、勝敗 → 受けた側の `on_struck` → `lifesteal` → 溜めの解除 → `dispel` → `after_action` と `on_support` の付与 → `lose_hp` → 再行動の個数を控える。`Used`、`AttackUses`、CT は写しを取った後に記録する
-2. そのステップの両者の行動が終わったら、行動した側だけ、先手から順に再行動を抽選する。当たった側だけを `Awaiting` にして `Step` を1増やす
-3. 誰も当たらなければターン終了: `turn_end`（延長） → バフの残りターンを1減らし、0 になったものを外す → `Locked` を1減らす → 次のターン → `HitThisTurn` を戻す → `turn_start`
+1. 1人の行動: `before_action` の付与 → 自分と相手の状態を写し取る（以後の「行動の直前」の判定はこの写しで行う） → 攻撃なら命中の抽選、運の抽選、ダメージ、バリア、`lethal`、勝敗 → 受けた側の `on_struck` → `lifesteal` → 溜めの解除 → `dispel` → `after_action` と `on_support` の付与 → `lose_hp` → 再行動の抽選。`Used`、`AttackUses`、CT は写しを取った後に記録する
+2. 両者の行動を受け取ったら、起きる順に `Queued` へ入れ、先頭から1つずつ処理する。再行動が当たったら、その側だけを `Awaiting` にして `Step` を1増やし、相手の行動を `Queued` に残したまま返る。次の `Resolve` は、受け取った行動をその場で処理し（`ActsLast` は見ない）、また抽選する。外れたら `Queued` の残りへ進む
+3. `Queued` が空になったらターン終了: `turn_end`（延長） → バフの残りターンを1減らし、0 になったものを外す → `Locked` を1減らす → 次のターン → `HitThisTurn` を戻す → `turn_start`
 
-**抽選の決まり**: `roll(rng, bp)` は bp ≤ 0 なら偽、bp ≥ 10000 なら真を返し、どちらも乱数を使わない。それ以外は `rng.IntN(10000) < bp`。CT は `Locked[id] = CT + 1` を入れる（同じターンの再行動でも使えず、ターン終了で1減る）。`ActsLast` を片方だけが選んだら、その側を後にする。
+**抽選の決まり**: `roll(rng, bp)` は bp ≤ 0 なら偽、bp ≥ 10000 なら真を返し、どちらも乱数を使わない。それ以外は `rng.IntN(10000) < bp`。CT は `Locked[id] = CT + 1` を入れる（同じターンの再行動でも使えず、ターン終了で1減る）。`Step` が1のとき、`ActsLast` を片方だけが選んだら、その側を後にする。
 
 - [ ] **Step 1: 失敗するテストを書く** — 両者 攻撃力 100、HP 10000。スキルは `attack`(100%)、`weak`(命中 7000)、`ct1`(CT1)、`ict3`(ICT3)、`last`(ActsLast)、`again`(`after_action` で rerun +6 即時)、`up2`(威力なし、atk_up +1 を2ターン)をテスト内で定義する。運の抽選には 9999（外れ）を渡す
 
@@ -366,9 +368,12 @@ func TestMiss(t *testing.T)                   // 命中 6999 は hit、7000 は 
 func TestCooldown(t *testing.T)               // ct1 を1ターン目に使うと2ターン目は使えず、3ターン目に使える
 func TestInitialCooldown(t *testing.T)        // ict3 は1〜3ターン目に使えず、4ターン目に使える
 func TestBuffDuration(t *testing.T)           // 1ターン目の up2 は、同じターンの後の行動と2ターン目に働き、3ターン目の初めには外れている
-func TestRerun(t *testing.T)                  // again の後、抽選 2999 で Step=2・Awaiting は自分だけ。3000 で次のターン。Step=2 でまた again を使えば再び抽選する
+func TestRerunIsImmediate(t *testing.T)       // 先手が again で抽選 2999: 相手の attack はまだ起きず HP 10000 のまま、Step=2・Awaiting は先手だけ・Queued は相手の attack。続けて attack を選ぶと、出来事の順は 先手→先手→後手
+func TestRerunMiss(t *testing.T)              // 抽選 3000 なら止まらず、後手の行動まで進んで次のターン
+func TestRerunChains(t *testing.T)            // Step=2 でまた again を使うと再び抽選し、当たれば Step=3。後手の再行動は、後手の行動の直後に起きる
+func TestRerunIgnoresActsLast(t *testing.T)   // 先手が再行動で last を選ぶと、残っている後手の行動より先に起きる
 func TestOverkillShownInFull(t *testing.T)    // 残り HP 30 に 100 を当てると Damage=100、Final=true、HP=0、Over、Winner=攻撃側。倒れた側の行動は起きない
-func TestRejectsBadActions(t *testing.T)      // Review Focus 4: 使えない ct1、構成にない "zzz"、番の側が空文字、番でない側に "attack"、Over の後。すべて ErrAction で、返る状態は元と等しい
+func TestRejectsBadActions(t *testing.T)      // Review Focus 4: 使えない ct1、構成にない "zzz"、番の側が空文字、番でない側に "attack"（再行動を待つ間の相手を含む）、Over の後。すべて ErrAction で、返る状態は元と等しい
 func TestInputStateUntouched(t *testing.T)    // Review Focus 3: 同じ s と同じ種で2回 Resolve した結果が等しく、呼ぶ前に取った s の深い写しと s が等しい(reflect.DeepEqual)
 func TestStateSurvivesJSON(t *testing.T)      // 5ターン進めた State を JSON にして戻し、続きの結果が戻さない場合と等しい
 ```
@@ -492,7 +497,9 @@ func TestLoadReportsPlace(t *testing.T) // fstest.MapFS で正しい一式を1�
 
 | 場面 | 期待 |
 |---|---|
-| rising | 50。自分に atk_up 1(2ターン)。再行動 30%（2999 当たり、3000 外れ） |
+| rising | 50。自分に atk_up 1(2ターン)。再行動 30%（2999 当たり、3000 外れ）。当たって続けて attack を撃つと 150 |
+| 先手で rising → 再行動で shield、相手が attack | 受けるダメージ 28（相手が動く前に守りが付く） |
+| 先手で rising → 再行動で counter、相手が attack | counter は相手より先に起きて 75（50 × 1.5）。攻撃を受けた条件は満たさない |
 | guard_break を素の相手に | 80。相手に def_down 1(3ターン) |
 | guard_break を def_down 1 の相手に | 240（80 × 2 × 1.5） |
 | target | 運 30%。2999 で 160・Lucky、3000 で 80 |
@@ -776,7 +783,7 @@ func Start(c *content.Catalog, venue string, p Player, rng battle.Rand) (State, 
 func Pick(c *content.Catalog, s State, index int, rng battle.Rand) (State, error)
 func Advance(c *content.Catalog, s State, rng battle.Rand) (State, error)
 func ChooseEvent(c *content.Catalog, s State, option string, rng battle.Rand) (State, error) // rest: heal か train / deal: accept か decline
-func Act(c *content.Catalog, s State, skillID string, rng battle.Rand) (State, []battle.Event, error) // 敵の行動は Choose で選ぶ
+func Act(c *content.Catalog, s State, skillID string, rng battle.Rand) (State, []battle.Event, error) // 敵の番なら Choose で選ぶ。自分の番が来るか、戦闘が終わるまで進める
 func FireAltar(c *content.Catalog, s State, skillID string, rng battle.Rand) (State, error)
 func Abandon(s State) State
 func BattleConfig(c *content.Catalog, s *State) (*battle.Config, error) // 自分が側0、敵が側1
@@ -806,6 +813,7 @@ func TestHPCarriesOver(t *testing.T)           // 戦闘の終わりの HP が�
 func TestAltarAfterBoss(t *testing.T)          // boss の後は3択1回→altar。FireAltar の後 done・cleared、Shot あり、Best ≥ Shot.Damage
 func TestStageHasNoAltar(t *testing.T)         // field_watch は最後の敵に勝つと3択なしで done・cleared
 func TestAbandon(t *testing.T)                 // Exp と Best は残り、Outcome abandoned、Auras は空
+func TestEnemyRerunsWithoutWaiting(t *testing.T) // zako6 の連打が再行動に当たり続けても、Act は1回の呼び出しで自分の番まで進む。自分だけの再行動の間、敵は選び直さない
 func TestPhaseGuards(t *testing.T)             // 各 Phase で、合わない操作はすべて ErrPhase。元の状態は変わらない
 func TestResumeFromJSON(t *testing.T)          // 途中の State を JSON、乱数(ChaCha8)を MarshalBinary で保存して戻すと、最後まで同じ結果になる
 ```
@@ -849,7 +857,7 @@ func Percentile(v []int64, p int) int64
 **方針**:
 - `Naive`（考えない遊び方）: 最初から使えるスキルと装備（どの舞台の `Unlocks` にもない、`tag` が `enemy` でないもの）から4つと2つを等しい確率で選ぶ。オーラ、出来事、戦闘中の行動も、選べるものから等しい確率。祭壇は威力が最大のスキル
 - `Setup`（お膳立てをする遊び方）: 構成は引数で固定。
-  - 戦闘は、上から順に最初に当てはまるもの: (1) `Estimate` が相手の HP 以上の攻撃があれば、その中で CT が最小のもの (2) 相手に枠 `might` の atk_up か charge が2個以上あり、自分が先手で `shield` が使えるなら `shield` (3) 溜めの合計が6個未満で `charge` が使え、最大の `Estimate` が相手の HP の半分未満なら `charge` (4) `Estimate` が最大の攻撃
+  - 戦闘は、上から順に最初に当てはまるもの: (1) `Estimate` が相手の HP 以上の攻撃があれば、その中で CT が最小のもの (2) 相手に枠 `might` の atk_up か charge が2個以上あり、`FoeToAct` が真で `shield` が使えるなら `shield` (3) 溜めの合計が6個未満で `charge` が使え、最大の `Estimate` が相手の HP の半分未満なら `charge` (4) `Estimate` が最大の攻撃
   - オーラは点の高いもの: dayflower 6、sunflower・woodsorrel・pampas 5、ladybug 4、clover・dandelion・horsetail・daybreak・poppy 3、butterfly・plantain・bee 2、残り 1。持っていれば +2。同点は先に並んだもの
   - 出来事は、HP が 60% 未満なら heal と decline、以上なら train と accept
   - 祭壇は `tag` を見ず、`PowerBP` が最大のスキル（同点は構成の順）
