@@ -1,0 +1,49 @@
+# バフの種類。favorable は、付いている側に有利かどうか。
+
+[[buff]]
+id = "atk_up"
+name = "攻撃力(上昇)"
+text = "攻撃力 +50%。低下と個数を相殺する"
+favorable = true
+
+[[buff]]
+id = "atk_down"
+name = "攻撃力(低下)"
+text = "攻撃力を 1 ÷（1 + 0.5 × 個数）倍。上昇と個数を相殺する"
+favorable = false
+
+[[buff]]
+id = "def_up"
+name = "防御力(上昇)"
+text = "防御力 +50%。低下と個数を相殺する"
+favorable = true
+
+[[buff]]
+id = "def_down"
+name = "防御力(低下)"
+text = "防御力を 1 ÷（1 + 0.5 × 個数）倍。上昇と個数を相殺する"
+favorable = false
+
+[[buff]]
+id = "charge"
+name = "溜め"
+text = "攻撃力 +50%。攻撃後に解除。攻撃力(上昇)と個数を足す。低下とは相殺しない"
+favorable = true
+
+[[buff]]
+id = "luck"
+name = "運(上昇)"
+text = "運の一撃の発動率 +5%"
+favorable = true
+
+[[buff]]
+id = "rerun"
+name = "再行動"
+text = "再行動の発動率 +5%。最大 16個・80%。発動すると、同じターンにもう一度行動を選べる"
+favorable = true
+
+[[buff]]
+id = "barrier"
+name = "バリア"
+text = "ダメージを肩代わりする"
+favorable = true

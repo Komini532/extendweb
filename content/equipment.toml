@@ -1,0 +1,58 @@
+# 装備。装力の条件と代償。攻撃の条件は自分の行動の直前、防御の条件は攻撃を受ける直前に判定する。
+
+[[equipment]]
+id = "watch"
+name = "止まった懐中時計"
+text = "攻撃の装力 +2。3の倍数のターンだけ、代わりに防御の装力 -1"
+effects = [
+  { at = "passive", do = "modifier", when = { turn_mod = 3, turn_rem = [1, 2] }, kind = "atk_up", count = 2 },
+  { at = "passive", do = "modifier", when = { turn_mod = 3, turn_rem = [0] }, kind = "def_down", count = 1 },
+]
+
+[[equipment]]
+id = "wallet"
+name = "穴のあいた財布"
+text = "攻撃の装力 +2。行動するたびに最大 HP の 2% を失う"
+effects = [
+  { at = "passive", do = "modifier", kind = "atk_up", count = 2 },
+  { at = "after_action", do = "lose_hp", bp = 200 },
+]
+
+[[equipment]]
+id = "bell"
+name = "迷子の鈴"
+text = "自分に付いているバフの種類が奇数のとき、攻撃の装力 +2"
+effects = [{ at = "passive", do = "modifier", when = { buff_kinds_odd = true }, kind = "atk_up", count = 2 }]
+
+[[equipment]]
+id = "die"
+name = "欠けたサイコロ"
+text = "残り HP の百の位が偶数のとき、攻撃の装力 +2"
+effects = [{ at = "passive", do = "modifier", when = { hp_hundreds_even = true }, kind = "atk_up", count = 2 }]
+
+[[equipment]]
+id = "map"
+name = "書きかけの地図"
+text = "その戦闘でまだ使っていないスキルを使うとき、攻撃の装力 +2"
+effects = [{ at = "passive", do = "modifier", when = { skill_unused = true }, kind = "atk_up", count = 2 }]
+
+[[equipment]]
+id = "blanket"
+name = "編みかけの毛布"
+text = "使えないスキル（CT か ICT 中）が2つ以上あるとき、防御の装力 +2"
+effects = [{ at = "passive", do = "modifier", when = { locked_skills_min = 2 }, kind = "def_up", count = 2 }]
+
+[[equipment]]
+id = "pot"
+name = "重すぎる鍋"
+text = "防御の装力 +2。3の倍数以外のターンは、攻撃の装力 -1"
+effects = [
+  { at = "passive", do = "modifier", kind = "def_up", count = 2 },
+  { at = "passive", do = "modifier", when = { turn_mod = 3, turn_rem = [1, 2] }, kind = "atk_down", count = 1 },
+]
+
+[[equipment]]
+id = "scale"
+name = "傾いた天秤"
+text = "残り HP の割合が相手より低いとき、防御の装力 +2"
+effects = [{ at = "passive", do = "modifier", when = { hp_ratio_below_foe = true }, kind = "def_up", count = 2 }]
