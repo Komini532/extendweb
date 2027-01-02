@@ -207,7 +207,7 @@ const (
 // Event は画面や集計に渡す出来事。
 type Event struct {
 	Type   string
-	Side   int // 起こした側。over では勝者
+	Side   int // 行動した側。buff・dispel・heal・lose_hp・endure では、変化した側。over では勝者
 	Skill  string
 	Damage int64 // 画面に出す全額。バリアと残り HP で減らさない
 	Lucky  bool
