@@ -210,6 +210,17 @@ func TestRerunChains(t *testing.T) {
 	eq(t, s.Turn, 2)
 }
 
+// 再行動は16個（80%）までしか数えない。
+func TestRerunCap(t *testing.T) {
+	cfg := testConfig()
+	for _, rolls := range [][]int{{noLuck, 7999}, {noLuck, 8000, noLuck}} {
+		s := begin(cfg, 0)
+		s.Sides[0].Buffs = []Buff{{Kind: Rerun, Slot: Might, Count: 20, Turns: 3}}
+		_, ev := play(t, cfg, s, "attack", "attack", rolls...)
+		eq(t, len(pick(ev, EvRerun)) == 1, rolls[1] == 7999)
+	}
+}
+
 func TestRerunIgnoresActsLast(t *testing.T) {
 	cfg := testConfig()
 	s, _ := play(t, cfg, begin(cfg, 0), "again", "attack", noLuck, 2999)

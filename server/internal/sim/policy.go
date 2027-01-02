@@ -142,24 +142,43 @@ const (
 	fullCharge  = 6 // 溜めをこの個数まで重ねる
 )
 
+// 一撃の大きさに表れない、後に残る効果の値打ち。通常攻撃1回の見積もりに対する割合（1/10000）で表す。
+// 測定のための目安で、ゲームの規則ではない。ここにないスキルは 0。
+var aftermath = map[string]int64{
+	"rising":      18000, // 次のターンまでの攻撃力と、再行動
+	"guard_break": 6000,  // 相手の防御力低下
+	"target":      2500,  // 運の一撃の期待値
+}
+
+const (
+	counterSkill   = "counter"
+	counterWorth   = 12500 // 攻撃を受けてから打つと増える分
+	stealSkill     = "steal"
+	stealWorth     = 3000 // 回復する割合
+	afterglowSkill = "afterglow"
+	afterglowWorth = 9000 // 付け直す溜め
+)
+
+// worth は、後に残る効果を含めた攻撃の値打ち。溜めがあるときは、溜めた分を小さな一撃で使わない。
+func worth(s *battle.State, side int, id string, damage, plain int64, charged bool) int64 {
+	var bonus int64
+	switch {
+	case id == stealSkill:
+		return number.Add(damage, number.Portion(damage, stealWorth))
+	case charged && id == afterglowSkill:
+		bonus = afterglowWorth
+	case charged:
+	case id == counterSkill && s.Awaiting[1-side]: // 相手の行動もこれからなので、先に攻撃を受ける
+		bonus = counterWorth
+	default:
+		bonus = aftermath[id]
+	}
+	return number.Add(damage, number.Portion(plain, bonus))
+}
+
 func (setup) Battle(cfg *battle.Config, s *battle.State, side int, _ battle.Rand) string {
 	foeHP := s.Sides[1-side].HP
 	usable := battle.Usable(cfg, s, side)
-	kill, best := "", ""
-	var bestDamage int64
-	killCT := 0
-	for _, sk := range cfg.Sides[side].Skills {
-		if sk.PowerBP == 0 || !slices.Contains(usable, sk.ID) {
-			continue
-		}
-		d := battle.Estimate(cfg, s, side, sk.ID)
-		if d >= foeHP && (kill == "" || sk.CT < killCT) {
-			kill, killCT = sk.ID, sk.CT
-		}
-		if d > bestDamage {
-			best, bestDamage = sk.ID, d
-		}
-	}
 	threat, charge := 0, 0
 	for _, b := range s.Sides[1-side].Buffs {
 		if b.Slot == battle.Might && (b.Kind == battle.AtkUp || b.Kind == battle.Charge) {
@@ -169,6 +188,23 @@ func (setup) Battle(cfg *battle.Config, s *battle.State, side int, _ battle.Rand
 	for _, b := range s.Sides[side].Buffs {
 		if b.Kind == battle.Charge {
 			charge += b.Count
+		}
+	}
+	plain := battle.Estimate(cfg, s, side, content.AttackSkill)
+	kill, best := "", ""
+	var bestDamage, bestWorth int64
+	killCT := 0
+	for _, sk := range cfg.Sides[side].Skills {
+		if sk.PowerBP == 0 || !slices.Contains(usable, sk.ID) {
+			continue
+		}
+		d := battle.Estimate(cfg, s, side, sk.ID)
+		if d >= foeHP && (kill == "" || sk.CT < killCT) {
+			kill, killCT = sk.ID, sk.CT
+		}
+		bestDamage = max(bestDamage, d)
+		if w := worth(s, side, sk.ID, d, plain, charge > 0); w > bestWorth {
+			best, bestWorth = sk.ID, w
 		}
 	}
 	switch {

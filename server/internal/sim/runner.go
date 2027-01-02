@@ -50,8 +50,10 @@ func (g *GearTally) add(o GearTally) {
 type Result struct {
 	Outcome    string // run の結末か Undecided
 	Exp        int
-	Best, Shot int64 // 最高の一撃、祭壇の一発
-	Turns      []int // 戦闘ごとのターン数
+	Best, Shot int64          // 最高の一撃（祭壇を含む）、祭壇の一発
+	Hit        int64          // 戦闘の中での最高の一撃
+	Used       map[string]int // スキルごとの使用回数
+	Turns      []int          // 戦闘ごとのターン数
 	HPLeft     int64
 	LostTo     string // 負けた敵か、決着のつかなかった敵
 	Gear       GearTally
@@ -95,7 +97,7 @@ func session(c *content.Catalog, venue string, level int, p Policy, rng *rand.Ra
 	player := p.Loadout(c, rng)
 	player.Level = level
 	s, err := run.Start(c, venue, player, rng)
-	var r Result
+	r := Result{Used: map[string]int{}}
 	for err == nil && s.Phase != run.PhaseDone {
 		switch s.Phase {
 		case run.PhasePick:
@@ -117,6 +119,12 @@ func session(c *content.Catalog, venue string, level int, p Policy, rng *rand.Ra
 				break
 			}
 			r.Gear.count(ev, 0)
+			for _, e := range ev {
+				if e.Type == battle.EvAction && e.Side == 0 {
+					r.Used[e.Skill]++
+				}
+			}
+			r.Hit = s.Best
 			if s.Battle.Over {
 				r.Turns = append(r.Turns, s.Battle.Turn)
 			} else if s.Battle.Turn > MaxTurns {

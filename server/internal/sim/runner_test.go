@@ -47,13 +47,14 @@ func TestRunManyResult(t *testing.T) {
 	for _, r := range RunMany(c, "meadow", 30, chargeBuild, 200, 1) {
 		switch r.Outcome {
 		case run.Cleared:
-			eq(t, r.Shot > 0 && r.Best >= r.Shot, true)
+			eq(t, r.Shot > 0 && r.Hit > 0 && r.Best == max(r.Hit, r.Shot), true)
 			eq(t, r.Exp == 160 || r.Exp == 190, true)
 			eq(t, len(r.Turns) == 7 || len(r.Turns) == 8, true)
 			eq(t, r.LostTo, "")
 			eq(t, r.HPLeft > 0, true)
 		case run.Lost:
 			eq(t, r.Shot, 0)
+			eq(t, r.Best, r.Hit)
 			eq(t, r.LostTo != "", true)
 			eq(t, r.HPLeft, 0)
 		default:
@@ -171,8 +172,8 @@ func TestSetupBattleRules(t *testing.T) {
 		{"溜めきったら、守るより先に撃つ", 0, func(s *battle.State) {
 			s.Sides[0].Buffs = []battle.Buff{{Kind: battle.Charge, Slot: battle.Might, Count: 6, Turns: 3}}
 			s.Sides[1].Buffs = strong
-		}, "attack"},
-		{"半分を削れるなら溜めない", 0, func(s *battle.State) { s.Sides[1].HP = 150 }, "attack"},
+		}, "steal"},
+		{"半分を削れるなら溜めない", 0, func(s *battle.State) { s.Sides[1].HP = 150 }, "steal"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -212,6 +213,55 @@ func TestNaiveDealNeedsHP(t *testing.T) {
 	for range 50 {
 		eq(t, Naive.Event(c, s, rng), run.OptDecline)
 	}
+}
+
+// 代表の型は、構成に入れたスキルをすべて使う。使わないスキルがあると、その型を測ったことにならない。
+func TestStylesUseEverySkill(t *testing.T) {
+	c := loadCatalog(t)
+	for _, s := range duelStyles {
+		used := map[string]int{}
+		for _, x := range RunMany(c, "meadow", 10, s.policy, 100, 1) {
+			for id, n := range x.Used {
+				used[id] += n
+			}
+		}
+		for _, id := range s.player.Skills {
+			if used[id] < 20 {
+				t.Errorf("%s: %s を %d 回しか使わない", s.name, id, used[id])
+			}
+		}
+	}
+}
+
+func TestSetupSupportSkills(t *testing.T) {
+	c := loadCatalog(t)
+	choose := func(skills []string, edit func(s *battle.State)) string {
+		spec := run.PlayerSpec(c, run.Player{Level: 1, Skills: skills})
+		cfg := &battle.Config{Rules: c.Rules.Battle, Sides: [2]battle.Spec{spec, spec}}
+		rng := rand.New(rand.NewPCG(1, 0))
+		s, _ := battle.Start(cfg, rng)
+		if edit != nil {
+			edit(&s)
+		}
+		return Setup(skills, nil).Battle(cfg, &s, 0, rng)
+	}
+	attack := []string{"rising", "guard_break", "overdrive", "shield"}
+	eq(t, choose(attack, nil), "rising")
+	eq(t, choose(attack, func(s *battle.State) { s.Sides[0].Locked = map[string]int{"rising": 1} }), "overdrive")
+	eq(t, choose(attack, func(s *battle.State) { s.Sides[0].Locked = map[string]int{"rising": 1, "overdrive": 1} }), "guard_break")
+
+	guard := []string{"shield", "counter", "steal", "sanctuary"}
+	locked := map[string]int{"sanctuary": 1}
+	eq(t, choose(guard, func(s *battle.State) { s.Sides[0].Locked = locked }), "counter")
+	// 相手がもう動いた後は、攻撃を受けないのでカウンターを待たない
+	eq(t, choose(guard, func(s *battle.State) { s.Sides[0].Locked = locked; s.Awaiting = [2]bool{true, false} }), "steal")
+
+	// 溜めた分を、威力の低いスキルで使わない
+	charged := func(s *battle.State) {
+		s.Sides[0].Buffs = []battle.Buff{{Kind: battle.Charge, Slot: battle.Might, Count: 6, Turns: 3}}
+	}
+	eq(t, choose([]string{"charge", "rising", "counter", "guard_break"}, charged), "attack")
+	eq(t, choose([]string{"charge", "afterglow", "counter", "guard_break"}, charged), "afterglow")
 }
 
 // 溜め型どうしが、守りと溜めだけを繰り返して終わらない、ということがない。

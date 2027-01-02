@@ -48,6 +48,14 @@ type reporter struct {
 	seed uint64
 }
 
+// 装備「財布」は自分の HP を減らすので、対戦の長さを左右する。財布をサイコロに替えた型とも比べる。
+var (
+	noWallet       = []string{"watch", "die"}
+	chargeNoWallet = build("溜め型（財布なし）", chargeStyle.player.Skills, noWallet)
+	attackNoWallet = build("攻め型（財布なし）", attackStyle.player.Skills, noWallet)
+	noWalletPairs  = [][2]style{{chargeNoWallet, chargeNoWallet}, {chargeNoWallet, attackNoWallet}, {chargeNoWallet, guardStyle}, {attackNoWallet, attackNoWallet}, {attackNoWallet, guardStyle}}
+)
+
 // WriteReport は、数値を集計して Markdown で書き出す。n はセッションの回数の基準。
 func WriteReport(w io.Writer, c *content.Catalog, n int, seed uint64) error {
 	r := &reporter{bufio.NewWriter(w), c, n, seed}
@@ -56,13 +64,14 @@ func WriteReport(w io.Writer, c *content.Catalog, n int, seed uint64) error {
 	for _, s := range []style{chargeStyle, attackStyle, guardStyle} {
 		fmt.Fprintf(r, "- %s: %s。決まった手順でお膳立てをする\n", s.name, r.names(s.player))
 	}
-	fmt.Fprintf(r, "- 自動で遊ぶ手順は単純で、人の工夫や読み合いは含まない\n\n")
+	fmt.Fprintf(r, "- 自動で遊ぶ手順は単純で、人の工夫や読み合いは含まない。敵の癖も読まない\n\n")
 	r.region()
 	r.altar()
 	r.stages()
 	r.gear()
 	r.duels()
 	r.upsets()
+	r.usage()
 	return r.Flush()
 }
 
@@ -101,17 +110,18 @@ func (r *reporter) region() {
 	r.heading("一撃の大きさ（地域1、Lv.10）", "考えずに遊ぶと 1,000〜2,000 が御の字。お膳立てと稀な運が重なって 10,000")
 	r.header("遊び方", "値", "回数", "p50", "p90", "p99", "p99.9", "最大", "10,000 以上")
 	for i, s := range pveStyles {
-		var best, shot []int64
+		var hit, best, shot []int64
 		for _, x := range results[regionLevel][i] {
-			best = append(best, x.Best)
+			hit, best = append(hit, x.Hit), append(best, x.Best)
 			if x.Outcome == run.Cleared {
 				shot = append(shot, x.Shot)
 			}
 		}
-		r.sizes(s.name, "最高の一撃", best)
+		r.sizes(s.name, "戦闘の最高の一撃", hit)
 		r.sizes(s.name, "祭壇の一発", shot)
+		r.sizes(s.name, "両方のうち大きい方", best)
 	}
-	fmt.Fprintln(r)
+	fmt.Fprintf(r, "\n祭壇の一発は、踏破したセッションだけにある。\n\n")
 
 	r.heading("踏破率（地域1）", "Lv.6 前後で祭壇が満ち、Lv.10 で安定して踏破できる")
 	r.header("遊び方", "Lv.1", "Lv.3", "Lv.6", "Lv.8", "Lv.10", "Lv.12")
@@ -159,7 +169,7 @@ func (r *reporter) altar() {
 	const limit = 100
 	people := max(r.n/10, 1)
 	need := r.c.Venues[region].Altar
-	r.heading("祭壇が満ちるまで", "地域1は Lv.6 前後で満ちる。装備を付けて、踏破3〜7回")
+	r.heading("祭壇が満ちるまで", "Lv.6 前後で祭壇が満ちて次の地域へ進む")
 	r.header("遊び方", "人数", "踏破 p50", "踏破 p90", "挑戦 p50", "挑戦 p90", "Lv p50", "Lv p90", "届かず")
 	for _, s := range pveStyles {
 		type person struct{ clears, tries, level, total int64 }
@@ -198,8 +208,8 @@ func (r *reporter) altar() {
 }
 
 func (r *reporter) stages() {
-	r.heading("ステージの踏破率", "目安の Lv で、お膳立てをすれば安定してクリアできる")
-	r.header("ステージ", "目安", "考えない", "溜め型", "攻め型", "最高の一撃 p50（溜め型）", "未決着（全体）")
+	r.heading("ステージの踏破率", "仕様に踏破率の目標はない。目安の Lv だけを定めている")
+	r.header("ステージ", "目安", "考えない", "溜め型", "攻め型", "戦闘の最高の一撃 p50（溜め型）", "未決着（全体）")
 	stages := slices.SortedFunc(maps.Values(r.c.Venues), func(a, b content.Venue) int {
 		return cmp.Or(cmp.Compare(a.Level, b.Level), cmp.Compare(a.ID, b.ID))
 	})
@@ -218,7 +228,7 @@ func (r *reporter) stages() {
 					undecided++
 				}
 				if s.name == chargeStyle.name {
-					best = append(best, x.Best)
+					best = append(best, x.Hit)
 				}
 			}
 		}
@@ -229,7 +239,7 @@ func (r *reporter) stages() {
 
 func (r *reporter) gear() {
 	r.heading("装備が働いた割合", "試算では次の割合で条件を満たすと仮定した")
-	r.header("装備", "向き", "仮定", "道中", "対戦")
+	r.header("装備", "向き", "仮定", "道中", "対戦（相手は財布あり）", "対戦（相手は財布なし）")
 	for _, g := range []struct {
 		id     string
 		side   int // GearTally の向き
@@ -243,35 +253,42 @@ func (r *reporter) gear() {
 		for _, x := range RunMany(r.c, region, regionLevel, s.policy, max(r.n/5, 1), r.seed) {
 			pve.add(x.Gear)
 		}
-		pvp := Duel(r.c, s.player, chargeStyle.player, s.policy, chargeStyle.policy, max(r.n/5, 1), r.seed).Gear
-		dir := []string{"攻撃", "防御"}[g.side]
-		r.row(r.c.Equipment[g.id].Name, dir, g.assume, rate(pve.On[g.side], pve.Hits[g.side]), rate(pvp.On[g.side], pvp.Hits[g.side]))
+		cells := []string{r.c.Equipment[g.id].Name, []string{"攻撃", "防御"}[g.side], g.assume, rate(pve.On[g.side], pve.Hits[g.side])}
+		for _, foe := range []style{chargeStyle, chargeNoWallet} {
+			pvp := Duel(r.c, s.player, foe.player, s.policy, foe.policy, max(r.n/5, 1), r.seed).Gear
+			cells = append(cells, rate(pvp.On[g.side], pvp.Hits[g.side]))
+		}
+		r.row(cells...)
 	}
-	fmt.Fprintf(r, "\n溜め型のスキルに、その装備だけを付けて測った。攻撃は自分の攻撃、防御は受けた攻撃のうち、装力が +2 以上だった割合。\n\n")
+	fmt.Fprintf(r, "\n溜め型のスキルに、その装備だけを付けて測った。対戦の相手も溜め型。攻撃は自分の攻撃、防御は受けた攻撃のうち、装力が +2 以上だった割合。\n\n")
 }
 
 func (r *reporter) duels() {
 	r.heading("対戦の長さ", "2〜3分で決着する")
-	r.header("自分", "相手", "自分の勝率", "ターン p50", "ターン p90", "未決着")
+	r.header("自分", "相手", "自分の勝率", "相手の勝率", "ターン p50", "ターン p90", "未決着")
+	var pairs [][2]style
 	for i, a := range duelStyles {
 		for _, b := range duelStyles[i:] {
-			d := Duel(r.c, a.player, b.player, a.policy, b.policy, r.n, r.seed)
-			turns := make([]int64, len(d.Turns))
-			for j, t := range d.Turns {
-				turns[j] = int64(t)
-			}
-			r.row(a.name, b.name, rate(d.Wins[0], r.n), comma(Percentile(turns, 50)), comma(Percentile(turns, 90)), rate(d.Undecided, r.n))
+			pairs = append(pairs, [2]style{a, b})
 		}
 	}
-	fmt.Fprintf(r, "\n未決着: %d ターンで打ち切った対戦。\n\n", MaxTurns)
+	for _, p := range append(pairs, noWalletPairs...) {
+		a, b := p[0], p[1]
+		d := Duel(r.c, a.player, b.player, a.policy, b.policy, r.n, r.seed)
+		turns := make([]int64, len(d.Turns))
+		for j, t := range d.Turns {
+			turns[j] = int64(t)
+		}
+		r.row(a.name, b.name, rate(d.Wins[0], r.n), rate(d.Wins[1], r.n), comma(Percentile(turns, 50)), comma(Percentile(turns, 90)), rate(d.Undecided, r.n))
+	}
+	fmt.Fprintf(r, "\n未決着: %d ターンで打ち切った対戦。財布なしは、財布をサイコロに替えた型。\n\n", MaxTurns)
 }
 
 // upsets は、想定された不利な相手に勝てる構成を総当たりで探す。
 func (r *reporter) upsets() {
-	const finalists = 20
 	rough, fine := max(r.n/125, 2), max(r.n*2/25, 10) // 5000 回なら 40 回と 400 回
 	r.heading("想定された不利を覆せる構成", "どの想定タグにも、不利な相手に勝てる構成が少なくとも1つある")
-	r.header("自分のタグ", "相手", "試した構成", "勝率 50% 以上", "最上位の勝率", "最上位の構成")
+	r.header("自分のタグ", "相手", "試した構成", "勝率 50% 以上", "全勝", "勝率の高い構成の例", "例の勝率")
 	for _, m := range []struct {
 		name, tag string
 		foe       style
@@ -283,25 +300,50 @@ func (r *reporter) upsets() {
 		type scored struct{ index, wins int }
 		all := make([]scored, len(builds))
 		parallel(len(builds), func(i int) { all[i] = scored{i, wins(builds[i], rough, r.seed)} })
-		best := func(a, b scored) int {
-			return cmp.Or(cmp.Compare(b.wins, a.wins), cmp.Compare(a.index, b.index))
-		}
-		slices.SortFunc(all, best)
-		top := all[:min(finalists, len(all))]
-		// 粗い測定で選んだ偏りを避けるため、別の種で測り直す
-		good := 0
-		for i := range top {
-			top[i].wins = wins(builds[top[i].index], fine, r.seed+1)
-			if top[i].wins*2 >= fine {
+		good, perfect := 0, 0
+		best := all[0]
+		for _, x := range all {
+			if x.wins*2 >= rough {
 				good++
 			}
+			if x.wins == rough {
+				perfect++
+			}
+			if x.wins > best.wins {
+				best = x
+			}
 		}
-		slices.SortFunc(top, best)
-		r.row(m.name, m.foe.name, comma(int64(len(builds))), fmt.Sprintf("上位 %d のうち %d", len(top), good),
-			rate(top[0].wins, fine), r.names(builds[top[0].index]))
+		p := builds[best.index]
+		n := int64(len(builds))
+		// 粗い測定で選んだ偏りを避けるため、例は別の種で測り直す
+		r.row(m.name, m.foe.name, comma(n), fmt.Sprintf("%d（%s）", good, rate(good, len(builds))), comma(int64(perfect)),
+			r.names(p), rate(wins(p, fine, r.seed+1), fine))
 	}
-	fmt.Fprintf(r, "\n自分のタグのスキルを3つ以上含む構成と、装備2つの組み合わせをすべて %d 回ずつ戦わせ、上位 %d を %d 回ずつ測り直した。\n", rough, finalists, fine)
+	fmt.Fprintf(r, "\n自分のタグのスキルを3つ以上含む構成と、装備2つの組み合わせを、すべて %d 回ずつ戦わせた。例は、勝ち数が最大の構成のうち最初のもので、%d 回で測り直した。\n\n", rough, fine)
 }
+
+// usage は、代表の型がどのスキルをどれだけ使ったか。使わないスキルがあれば、その型を測ったことにならない。
+func (r *reporter) usage() {
+	fmt.Fprintf(r, "## 代表の型が使ったスキル\n\n地域1、Lv.10。1回の踏破の挑戦で使った回数の平均。\n\n")
+	r.header("遊び方", "通常攻撃", "1つ目", "2つ目", "3つ目", "4つ目")
+	for _, s := range duelStyles {
+		n := max(r.n/5, 1)
+		used := map[string]int{}
+		for _, x := range RunMany(r.c, region, regionLevel, s.policy, n, r.seed) {
+			for id, k := range x.Used {
+				used[id] += k
+			}
+		}
+		cells := []string{s.name, average(used[content.AttackSkill], n)}
+		for _, id := range s.player.Skills {
+			cells = append(cells, r.c.Skills[id].Name+" "+average(used[id], n))
+		}
+		r.row(cells...)
+	}
+}
+
+// average は平均を小数1桁で表す。表示だけなので小数を使う。
+func average(sum, n int) string { return fmt.Sprintf("%.1f", float64(sum)/float64(n)) }
 
 // tagBuilds は、tag のスキルを3つ以上含む構成と、装備2つの全組み合わせ。
 func tagBuilds(c *content.Catalog, tag string) (builds []run.Player) {

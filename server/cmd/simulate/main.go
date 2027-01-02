@@ -15,7 +15,7 @@ func main() {
 	dir := flag.String("content", "../content", "定義ファイルの場所")
 	runs := flag.Int("runs", 5000, "条件ごとのセッションの回数")
 	seed := flag.Uint64("seed", 1, "乱数の種")
-	out := flag.String("out", "../docs/rpg/reports/stage1.md", "書き出す先。- なら標準出力")
+	out := flag.String("out", "../docs/rpg/reports/stage1-data.md", "書き出す先。- なら標準出力")
 	flag.Parse()
 	if err := simulate(*dir, *runs, *seed, *out); err != nil {
 		fmt.Fprintln(os.Stderr, err)
