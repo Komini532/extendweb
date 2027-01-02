@@ -24,6 +24,9 @@ func TestLoadRealContent(t *testing.T) {
 	}
 	eq(t, len(c.Skills), 26)
 	eq(t, len(c.Enemies), 8)
+	eq(t, len(c.Venues), 5)
+	eq(t, c.Tables["high"]["mythic"], 4)
+	eq(t, c.Venues["meadow"].Last.HP, 10000)
 	eq(t, len(c.Equipment), 8)
 	eq(t, len(c.Buffs), 8)
 	eq(t, len(c.Auras), 16)
@@ -97,6 +100,15 @@ func TestLoadReportsPlace(t *testing.T) {
 		{"癖が持っていないスキル", [][3]string{{"enemies.toml", `habit = [{ skill = "flurry" }]`, `habit = [{ skill = "rage" }]`}}, []string{"enemies.toml", "zako6", "rage"}},
 		{"癖の最後に条件がある", [][3]string{{"enemies.toml", `{ skill = "flurry" }`, `{ skill = "flurry", when = { turn_max = 3 } }`}}, []string{"enemies.toml", "zako6", "habit"}},
 		{"敵の知らない格", [][3]string{{"enemies.toml", `rank = "boss"`, `rank = "bos"`}}, []string{"enemies.toml", "boss", `"bos"`}},
+		{"舞台の知らない敵", [][3]string{{"venues.toml", `enemy = "zako6", hp = 1900`, `enemy = "zako7", hp = 1900`}}, []string{"venues.toml", "meadow", "zako7"}},
+		{"舞台の知らないオーラ", [][3]string{{"venues.toml", `"bee", "daybreak",`, `"bee", "daybrake",`}}, []string{"venues.toml", "endless_queue", "daybrake"}},
+		{"オーラが足りない", [][3]string{{"venues.toml", `"dandelion", "horsetail", "fleabane", "sunflower",`, `"sunflower",`}}, []string{"venues.toml", "endless_queue", "8 種"}},
+		{"「?」が多すぎる", [][3]string{{"venues.toml", "events = 2", "events = 6"}}, []string{"venues.toml", "field_watch", "events"}},
+		{"強敵の指定がない", [][3]string{{"venues.toml", "table = \"normal\"\nstrong = \"strong\"\nunlock_equipment = \"map\"", "table = \"normal\"\nunlock_equipment = \"map\""}}, []string{"venues.toml", "field_watch", "strong"}},
+		{"知らない割合", [][3]string{{"venues.toml", `table = "high"`, `table = "hi"`}}, []string{"venues.toml", "three_bouts", `"hi"`}},
+		{"知らない解放", [][3]string{{"venues.toml", `unlock_skill = "target"`, `unlock_skill = "targe"`}}, []string{"venues.toml", "field_watch", `"targe"`}},
+		{"割合の知らないレアリティ", [][3]string{{"venues.toml", "mythic = 4", "mythc = 4"}}, []string{"venues.toml", "high", "mythc"}},
+		{"敵の HP", [][3]string{{"venues.toml", "hp = 10000", "hp = 0"}}, []string{"venues.toml", "meadow", "hp"}},
 		{"経験値の数", [][3]string{{"rules.toml", "cap = 30", "cap = 31"}}, []string{"rules.toml", "need"}},
 		{"2つのファイル", [][3]string{{sk, "hit_bp = 7000", "hit_bp = 10001"}, {"rules.toml", "cap = 30", "cap = 31"}}, []string{sk, "rules.toml"}},
 		{"読めないファイルが2つ", [][3]string{{sk, "power_bp = 10000", "power_bp = ="}, {"rules.toml", "cap = 30", "cap = ="}}, []string{sk, "rules.toml"}},

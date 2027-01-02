@@ -2,10 +2,12 @@ package content
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
 	"github.com/komini532/extendweb/server/internal/battle"
+	"github.com/komini532/extendweb/server/internal/number"
 )
 
 // Rarities はオーラのレアリティ。出やすい順に並べる。
@@ -157,6 +159,80 @@ func (l *loader) checkEnemies(c *Catalog, enemies []Enemy) {
 			l.fail(file, kind, e.ID, "habit の最後には、条件のない行を書く")
 		}
 		l.checkEffects(file, kind, e.ID, e.Traits, blessingEffects)
+	}
+}
+
+func (l *loader) checkTables(tables map[string]map[string]int) {
+	const file, kind = "venues.toml", "割合"
+	if _, ok := tables[TableHigh]; !ok {
+		l.fail(file, kind, TableHigh, "定義がない")
+	}
+	for _, name := range slices.Sorted(maps.Keys(tables)) {
+		for _, r := range slices.Sorted(maps.Keys(tables[name])) {
+			if !slices.Contains(Rarities, r) {
+				l.fail(file, kind, name, "知らないレアリティ: %q", r)
+			}
+			if tables[name][r] < 0 {
+				l.fail(file, kind, name, "%s が負", r)
+			}
+		}
+		for _, r := range Rarities { // 0 を許すと、そのレアリティのオーラしか残らないときに3択が出せない
+			if tables[name][r] == 0 {
+				l.fail(file, kind, name, "%s の割合は正の数にする", r)
+			}
+		}
+	}
+}
+
+// 1つの舞台に必要なオーラの種類。これだけあれば、道中の最後まで3つの選択肢を出せる。
+const minAuras = 8
+
+func (l *loader) checkVenues(c *Catalog, venues []Venue) {
+	const file, kind = "venues.toml", "舞台"
+	for _, v := range venues {
+		if v.Kind != KindRegion && v.Kind != KindStage {
+			l.fail(file, kind, v.ID, "知らない kind: %q", v.Kind)
+		}
+		if v.Level < 1 || v.Departure < 0 || v.Altar < 0 {
+			l.fail(file, kind, v.ID, "level は 1 以上、departure と altar は 0 以上にする")
+		}
+		if v.Events < 0 || v.Events > len(v.Route)+1 {
+			l.fail(file, kind, v.ID, "events は、並ばないように %d 以下にする: %d", len(v.Route)+1, v.Events)
+		}
+		if len(v.Route) == 0 {
+			l.fail(file, kind, v.ID, "route に敵がいない")
+		}
+		for i, enc := range append(slices.Clone(v.Route), v.Last) {
+			if _, ok := c.Enemies[enc.Enemy]; !ok {
+				l.fail(file, kind, v.ID, "%d 番目の敵が存在しない: %q", i+1, enc.Enemy)
+			}
+			if enc.HP <= 0 || enc.HP > number.Max || enc.Attack <= 0 || enc.Attack > number.Max {
+				l.fail(file, kind, v.ID, "%d 番目の敵の hp と attack は正の数にする", i+1)
+			}
+		}
+		if _, ok := c.Enemies[v.Strong]; !ok && (v.Events > 0 || v.Strong != "") {
+			l.fail(file, kind, v.ID, "strong の敵が存在しない: %q", v.Strong)
+		}
+		for i, id := range v.Auras {
+			if _, ok := c.Auras[id]; !ok {
+				l.fail(file, kind, v.ID, "存在しないオーラ: %q", id)
+			}
+			if slices.Contains(v.Auras[:i], id) {
+				l.fail(file, kind, v.ID, "同じオーラが2つある: %q", id)
+			}
+		}
+		if len(v.Auras) < minAuras {
+			l.fail(file, kind, v.ID, "オーラは %d 種以上にする: %d 種", minAuras, len(v.Auras))
+		}
+		if _, ok := c.Tables[v.Table]; !ok {
+			l.fail(file, kind, v.ID, "知らない table: %q", v.Table)
+		}
+		if _, ok := c.Equipment[v.UnlockEquipment]; !ok && v.UnlockEquipment != "" {
+			l.fail(file, kind, v.ID, "存在しない装備: %q", v.UnlockEquipment)
+		}
+		if _, ok := c.Skills[v.UnlockSkill]; !ok && v.UnlockSkill != "" {
+			l.fail(file, kind, v.ID, "存在しないスキル: %q", v.UnlockSkill)
+		}
 	}
 }
 

@@ -69,6 +69,33 @@ type Encounter struct {
 	Attack int64  `toml:"attack"`
 }
 
+// 舞台の種類。
+const (
+	KindRegion = "region"
+	KindStage  = "stage"
+)
+
+// Venue はセッションの舞台。地域かステージ。
+type Venue struct {
+	ID              string      `toml:"id"`
+	Name            string      `toml:"name"`
+	Kind            string      `toml:"kind"`
+	Level           int         `toml:"level"`     // 目安のレベル
+	Departure       int         `toml:"departure"` // 出発時の3択の回数
+	Events          int         `toml:"events"`    // 「?」の数
+	Route           []Encounter `toml:"route"`     // 最後の敵を除く、決まった順の敵
+	Last            Encounter   `toml:"last"`
+	Strong          string      `toml:"strong"` // 「?」で出る強敵
+	Auras           []string    `toml:"auras"`
+	Table           string      `toml:"table"` // 通常の3択に使う割合の名前
+	Altar           int64       `toml:"altar"` // 祭壇の必要量。0 なら祭壇はない
+	UnlockEquipment string      `toml:"unlock_equipment"`
+	UnlockSkill     string      `toml:"unlock_skill"`
+}
+
+// TableHigh は、高いレアリティが出やすい3択に使う割合の名前。
+const TableHigh = "high"
+
 // Buff はバフの種類の説明。
 type Buff struct {
 	ID        battle.Kind `toml:"id"`
@@ -100,4 +127,6 @@ type Catalog struct {
 	Equipment map[string]Equipment
 	Auras     map[string]Aura
 	Enemies   map[string]Enemy
+	Venues    map[string]Venue
+	Tables    map[string]map[string]int // 割合の名前 → レアリティ → 重み
 }

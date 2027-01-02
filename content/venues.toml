@@ -1,0 +1,118 @@
+# セッションの舞台（地域とステージ）と、3択の割合。
+# route は最後の敵を除く、決まった順の敵。strong は「?」で出る強敵。altar が 0 なら祭壇はない。
+
+[tables]
+normal = { common = 74, rare = 20, epic = 5, mythic = 1 }
+high = { common = 45, rare = 35, epic = 16, mythic = 4 }
+
+[[venue]]
+id = "meadow"
+name = "草原"
+kind = "region"
+level = 10
+departure = 3
+events = 3
+table = "normal"
+altar = 10000
+strong = "strong"
+auras = [
+  "sunflower", "dandelion", "fleabane", "dayflower", "horsetail", "poppy", "woodsorrel", "thistle",
+  "plantain", "pampas", "butterfly", "ladybug", "dragonfly", "bee", "clover", "daybreak",
+]
+route = [
+  { enemy = "zako1", hp = 300, attack = 90 },
+  { enemy = "zako2", hp = 450, attack = 100 },
+  { enemy = "zako3", hp = 700, attack = 110 },
+  { enemy = "zako4", hp = 1000, attack = 110 },
+  { enemy = "zako5", hp = 1400, attack = 120 },
+  { enemy = "zako6", hp = 1900, attack = 140 },
+]
+last = { enemy = "boss", hp = 10000, attack = 210 }
+
+[[venue]]
+id = "field_watch"
+name = "畑の見張り番"
+kind = "stage"
+level = 3
+departure = 3
+events = 2
+table = "normal"
+strong = "strong"
+unlock_equipment = "map"
+unlock_skill = "target"
+auras = [
+  "sunflower", "dandelion", "fleabane", "dayflower", "horsetail", "poppy", "woodsorrel", "thistle",
+  "plantain", "pampas", "butterfly", "ladybug", "dragonfly", "bee", "clover", "daybreak",
+]
+route = [
+  { enemy = "zako1", hp = 300, attack = 90 },
+  { enemy = "zako2", hp = 450, attack = 100 },
+  { enemy = "zako3", hp = 700, attack = 110 },
+  { enemy = "zako4", hp = 1000, attack = 110 },
+]
+last = { enemy = "boss", hp = 5000, attack = 150 }
+
+[[venue]]
+id = "endless_queue"
+name = "終わらない行列"
+kind = "stage"
+level = 5
+departure = 3
+events = 0
+table = "normal"
+unlock_equipment = "scale"
+unlock_skill = "sanctuary"
+auras = [
+  "dandelion", "horsetail", "fleabane", "sunflower", "poppy", "plantain", "thistle", "butterfly", "bee", "daybreak",
+]
+route = [
+  { enemy = "zako1", hp = 300, attack = 90 },
+  { enemy = "zako2", hp = 400, attack = 100 },
+  { enemy = "zako3", hp = 500, attack = 110 },
+  { enemy = "zako4", hp = 650, attack = 110 },
+  { enemy = "zako5", hp = 800, attack = 120 },
+  { enemy = "zako6", hp = 1000, attack = 140 },
+  { enemy = "zako2", hp = 1250, attack = 100 },
+]
+last = { enemy = "zako5", hp = 1500, attack = 120 }
+
+[[venue]]
+id = "fickle_shortcut"
+name = "気まぐれな近道"
+kind = "stage"
+level = 5
+departure = 3
+events = 3
+table = "normal"
+strong = "strong"
+unlock_equipment = "die"
+unlock_skill = "hammer_fall"
+auras = [
+  "sunflower", "dandelion", "dayflower", "woodsorrel", "thistle", "plantain", "ladybug", "dragonfly", "bee", "clover",
+]
+route = [
+  { enemy = "zako2", hp = 400, attack = 100 },
+  { enemy = "zako4", hp = 800, attack = 110 },
+  { enemy = "zako5", hp = 1300, attack = 120 },
+]
+last = { enemy = "strong", hp = 3500, attack = 140 }
+
+[[venue]]
+id = "three_bouts"
+name = "三本勝負"
+kind = "stage"
+level = 7
+departure = 6
+events = 0
+table = "high"
+unlock_equipment = "bell"
+unlock_skill = "afterglow"
+auras = [
+  "sunflower", "dandelion", "fleabane", "dayflower", "horsetail", "poppy", "woodsorrel", "thistle",
+  "plantain", "pampas", "butterfly", "ladybug", "dragonfly", "bee", "clover", "daybreak",
+]
+route = [
+  { enemy = "strong", hp = 1200, attack = 110 },
+  { enemy = "strong", hp = 2200, attack = 120 },
+]
+last = { enemy = "strong", hp = 3500, attack = 140 }
