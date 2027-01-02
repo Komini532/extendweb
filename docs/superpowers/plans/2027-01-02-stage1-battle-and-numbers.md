@@ -889,7 +889,7 @@ func TestPercentile(t *testing.T)            // {1..100} の p50=50、p99=99、p
 
 **Interfaces:**
 - Consumes: Task 12 の全部
-- Produces: `func WriteReport(w io.Writer, c *content.Catalog, n int, seed uint64) error`、コマンド `go run ./cmd/simulate -content ../content -runs 5000 -seed 1 -out ../docs/rpg/reports/stage1.md`（既定値はこの例のとおり。`-out -` で標準出力）
+- Produces: `func WriteReport(w io.Writer, c *content.Catalog, n int, seed uint64) error`、コマンド `go run ./cmd/simulate -content ../content -runs 5000 -seed 1 -out ../docs/rpg/reports/stage1-data.md`（既定値はこの例のとおり。`-out -` で標準出力）
 
 お膳立ての構成は2つ: 「溜め型」= charge, deer_scare, shield, steal + watch, wallet、「攻め型」= rising, guard_break, overdrive, shield + watch, wallet。
 
@@ -920,7 +920,7 @@ func TestReport(t *testing.T) // n=20 で WriteReport。7つの見出しが順�
 ### Task 14: 測定と、企画者の承認
 
 **Files:**
-- Create: `docs/rpg/reports/stage1.md`（コマンドの出力と、冒頭の「読み取れること」）
+- Create: `docs/rpg/reports/stage1-data.md`（コマンドの出力）、`docs/rpg/reports/stage1.md`（手書きの「読み取れること」）
 
 **Interfaces:**
 - Consumes: Task 13 のコマンド
@@ -928,8 +928,8 @@ func TestReport(t *testing.T) // n=20 で WriteReport。7つの見出しが順�
 このタスクでは数値を変えない。数値は仕様の一部で、変えるかどうかは企画者が決める。
 
 - [ ] **Step 1: 完了の条件をテストで確かめる** — `cd server && gofmt -l . && go vet ./... && go test ./... -count=1`。Expected: `gofmt` の出力なし、全部 `ok`
-- [ ] **Step 2: レポートを作る** — `go run ./cmd/simulate -runs 5000 -seed 1`。Expected: `docs/rpg/reports/stage1.md` ができる
-- [ ] **Step 3: 冒頭に「読み取れること」を書く** — 仕様 13章の段階1の完了の条件を1行ずつ並べ、「満たす / 満たさない / 判断が要る」と根拠の数字を書く。満たさない点には、変える候補（どのファイルのどの値を、いくつからいくつへ）と、その値で測り直した結果を並べる。測り直しは `content` の写しを作業用の場所に置いて `-content` で渡し、リポジトリの値は変えない
+- [ ] **Step 2: レポートを作る** — `go run ./cmd/simulate -runs 5000 -seed 1`。Expected: `docs/rpg/reports/stage1-data.md` ができる
+- [ ] **Step 3: `stage1.md` に「読み取れること」を書く** — 仕様 13章の段階1の完了の条件を1行ずつ並べ、「満たす / 満たさない / 判断が要る」と根拠の数字を書く。満たさない点には、変える候補（どのファイルのどの値を、いくつからいくつへ）と、その値で測り直した結果を並べる。測り直しは `content` の写しを作業用の場所に置いて `-content` で渡し、リポジトリの値は変えない
 - [ ] **Step 4: コミットし、企画者に見せて止まる** — `git add docs/rpg/reports && git commit -m "docs: 段階1の測定結果を追加"`。承認か、変える値の指示を待つ
 - [ ] **Step 5: 指示された値だけを直す** — `content` と `docs/rpg/spec.md` の同じ値を一緒に直し、Step 1〜2 をやり直してコミットする。承認されるまで繰り返す
 
