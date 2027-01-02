@@ -112,11 +112,26 @@ type Level struct {
 	Need     []int `toml:"need"`
 }
 
+// EventRules は「?」のマスの出来事の数値。
+type EventRules struct {
+	RestHealBP    int64 `toml:"rest_heal_bp"`
+	DealCostBP    int64 `toml:"deal_cost_bp"`
+	StoryHealBP   int64 `toml:"story_heal_bp"`
+	StrongHPTimes int64 `toml:"strong_hp_times"`
+}
+
+// AttackSkill は、枠とは別に、いつも使える通常攻撃の ID。
+const AttackSkill = "attack"
+
+// TagEnemy は、敵専用のスキルの tag。
+const TagEnemy = "enemy"
+
 // Rules は全体の数値。
 type Rules struct {
 	Battle  battle.Rules `toml:"battle"`
 	Level   Level        `toml:"level"`
 	HabitBP int          `toml:"habit_bp"`
+	Events  EventRules   `toml:"events"`
 }
 
 // Catalog は読み込んだ定義のすべて。

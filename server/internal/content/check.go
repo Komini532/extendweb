@@ -13,7 +13,7 @@ import (
 // Rarities はオーラのレアリティ。出やすい順に並べる。
 var Rarities = []string{"common", "rare", "epic", "mythic"}
 
-var tags = []string{"attack", "charge", "guard", "none", "enemy"}
+var tags = []string{"attack", "charge", "guard", "none", TagEnemy}
 
 // 働きごとに、書いてよい時期。ここにない組み合わせは、戦闘処理が見ないので誤りとする。
 type timing map[string][]string
@@ -56,6 +56,15 @@ func (l *loader) checkRules(r Rules) {
 	if r.HabitBP < 0 || r.HabitBP > 10000 {
 		l.fail(file, "癖", "habit_bp", "0〜10000 にする: %d", r.HabitBP)
 	}
+	ev := r.Events
+	for _, bp := range []int64{ev.RestHealBP, ev.DealCostBP, ev.StoryHealBP} {
+		if bp <= 0 || bp >= number.BP {
+			l.fail(file, "出来事", "events", "割合は 1〜9999 にする: %d", bp)
+		}
+	}
+	if ev.StrongHPTimes < 1 || ev.StrongHPTimes > 100 {
+		l.fail(file, "出来事", "events", "strong_hp_times は 1〜100 にする: %d", ev.StrongHPTimes)
+	}
 	b := r.Battle
 	if b.StackBP <= 0 || b.LuckMulBP <= 0 || b.LuckBaseBP < 0 || b.LuckStepBP < 0 || b.RerunStepBP < 0 || b.RerunMax < 0 {
 		l.fail(file, "戦闘", "battle", "負の値か、0 にできない値がある")
@@ -81,6 +90,9 @@ func (l *loader) checkBuffs(buffs []Buff) {
 
 func (l *loader) checkSkills(skills []Skill) {
 	const file, kind = "skills.toml", "スキル"
+	if !slices.ContainsFunc(skills, func(s Skill) bool { return s.ID == AttackSkill && s.PowerBP > 0 && s.CT == 0 && s.ICT == 0 }) {
+		l.fail(file, kind, AttackSkill, "いつでも使える攻撃として定義する")
+	}
 	for _, s := range skills {
 		if !slices.Contains(tags, s.Tag) {
 			l.fail(file, kind, s.ID, "知らない tag: %q", s.Tag)

@@ -109,6 +109,8 @@ func TestLoadReportsPlace(t *testing.T) {
 		{"知らない解放", [][3]string{{"venues.toml", `unlock_skill = "target"`, `unlock_skill = "targe"`}}, []string{"venues.toml", "field_watch", `"targe"`}},
 		{"割合の知らないレアリティ", [][3]string{{"venues.toml", "mythic = 4", "mythc = 4"}}, []string{"venues.toml", "high", "mythc"}},
 		{"敵の HP", [][3]string{{"venues.toml", "hp = 10000", "hp = 0"}}, []string{"venues.toml", "meadow", "hp"}},
+		{"出来事の割合", [][3]string{{"rules.toml", "deal_cost_bp = 1500", "deal_cost_bp = 10000"}}, []string{"rules.toml", "events", "10000"}},
+		{"通常攻撃がない", [][3]string{{sk, `id = "attack"`, `id = "atack"`}}, []string{sk, `"attack"`}},
 		{"経験値の数", [][3]string{{"rules.toml", "cap = 30", "cap = 31"}}, []string{"rules.toml", "need"}},
 		{"2つのファイル", [][3]string{{sk, "hit_bp = 7000", "hit_bp = 10001"}, {"rules.toml", "cap = 30", "cap = 31"}}, []string{sk, "rules.toml"}},
 		{"読めないファイルが2つ", [][3]string{{sk, "power_bp = 10000", "power_bp = ="}, {"rules.toml", "cap = 30", "cap = ="}}, []string{sk, "rules.toml"}},
