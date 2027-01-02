@@ -17,11 +17,16 @@ type action struct {
 	shown   int64 // 画面に出すダメージ
 }
 
+// prepare は「行動前」の効果を働かせ、行動の直前の状態を写し取る。
+func (e *engine) prepare(side int, sk Skill) *action {
+	e.fireSkill(AtBeforeAction, side, sk.ID)
+	return &action{side: side, skill: sk, pre: e.s.clone(), hit: true}
+}
+
 // act は1人の行動を処理し、再行動が当たったかを返す。
 func (e *engine) act(side int, sk Skill) bool {
 	e.emit(Event{Type: EvAction, Side: side, Skill: sk.ID})
-	e.fireSkill(AtBeforeAction, side, sk.ID)
-	a := &action{side: side, skill: sk, pre: e.s.clone(), hit: true}
+	a := e.prepare(side, sk)
 
 	me := &e.s.Sides[side]
 	me.Used[sk.ID] = true
@@ -65,19 +70,7 @@ func (e *engine) attack(a *action) {
 		e.emit(Event{Type: EvMiss, Side: a.side, Skill: a.skill.ID})
 		return
 	}
-	e.apply(a, AtOnAttack, DoGrant)
-	r := e.cfg.Rules
-	me, foe := &a.pre.Sides[a.side], &a.pre.Sides[1-a.side]
-	lucky := roll(e.rng, r.LuckBaseBP+r.LuckStepBP*(count(me.Buffs, Luck)+count(a.instant, Luck)))
-	atkGear := e.gear(&a.pre, a.side, a.skill.ID, AtkUp, AtkDown)
-	defGear := e.gear(&a.pre, 1-a.side, "", DefUp, DefDown)
-	dmg := damage(r, strike{
-		Attack:  e.cfg.Sides[a.side].Attack,
-		PowerBP: a.skill.PowerBP,
-		Atk:     slices.Concat(a.instant, me.Buffs, atkGear),
-		Def:     slices.Concat(foe.Buffs, defGear),
-		Lucky:   lucky,
-	})
+	lucky, dmg, gear := e.strike(a)
 	target := &e.s.Sides[1-a.side]
 	before := target.HP
 	loss := e.absorb(1-a.side, dmg)
@@ -90,10 +83,31 @@ func (e *engine) attack(a *action) {
 	a.dealt, a.shown = before-target.HP, dmg
 	e.emit(Event{
 		Type: EvHit, Side: a.side, Skill: a.skill.ID, Damage: dmg, Lucky: lucky, Final: target.HP == 0,
-		Gear: [2]int{count(atkGear, AtkUp) - count(atkGear, AtkDown), count(defGear, DefUp) - count(defGear, DefDown)},
+		Gear: gear,
 	})
 	if endured {
 		e.emit(Event{Type: EvEndure, Side: 1 - a.side})
+	}
+}
+
+// strike は、当たった攻撃の運を抽選し、ダメージと、両者の装力の個数を返す。
+func (e *engine) strike(a *action) (lucky bool, dmg int64, gear [2]int) {
+	e.apply(a, AtOnAttack, DoGrant)
+	r := e.cfg.Rules
+	me, foe := &a.pre.Sides[a.side], &a.pre.Sides[1-a.side]
+	lucky = roll(e.rng, r.LuckBaseBP+r.LuckStepBP*(count(me.Buffs, Luck)+count(a.instant, Luck)))
+	atkGear := e.gear(&a.pre, a.side, a.skill.ID, AtkUp, AtkDown)
+	defGear := e.gear(&a.pre, 1-a.side, "", DefUp, DefDown)
+	dmg = damage(r, blow{
+		Attack:  e.cfg.Sides[a.side].Attack,
+		PowerBP: a.skill.PowerBP,
+		Atk:     slices.Concat(a.instant, me.Buffs, atkGear),
+		Def:     slices.Concat(foe.Buffs, defGear),
+		Lucky:   lucky,
+	})
+	return lucky, dmg, [2]int{
+		count(atkGear, AtkUp) - count(atkGear, AtkDown),
+		count(defGear, DefUp) - count(defGear, DefDown),
 	}
 }
 

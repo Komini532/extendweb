@@ -2,8 +2,8 @@ package battle
 
 import "github.com/komini532/extendweb/server/internal/number"
 
-// strike は、1回の攻撃のダメージを決める値。
-type strike struct {
+// blow は、1回の攻撃のダメージを決める値。
+type blow struct {
 	Attack, PowerBP int64
 	Atk, Def        []Buff
 	Lucky           bool
@@ -37,7 +37,7 @@ func slotMult(p *number.Product, r Rules, buffs []Buff, slot Slot, up, down Kind
 }
 
 // damage は当たった攻撃のダメージ。最低 1。
-func damage(r Rules, s strike) int64 {
+func damage(r Rules, s blow) int64 {
 	p := number.New(s.Attack).Mul(s.PowerBP, number.BP)
 	for _, slot := range []Slot{Blessing, Might, Gear} {
 		slotMult(p, r, s.Atk, slot, AtkUp, AtkDown, false)
