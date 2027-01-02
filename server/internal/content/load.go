@@ -26,12 +26,16 @@ func Load(fsys fs.FS) (*Catalog, error) {
 		auras struct {
 			Aura []Aura `toml:"aura"`
 		}
+		enemies struct {
+			Enemy []Enemy `toml:"enemy"`
+		}
 	)
 	l.read("rules.toml", &c.Rules)
 	l.read("buffs.toml", &buffs)
 	l.read("skills.toml", &skills)
 	l.read("equipment.toml", &equipment)
 	l.read("auras.toml", &auras)
+	l.read("enemies.toml", &enemies)
 	if len(l.errs) > 0 { // 読めないファイルがあれば、参照の検査は意味を持たない
 		return nil, errors.Join(l.errs...)
 	}
@@ -40,6 +44,7 @@ func Load(fsys fs.FS) (*Catalog, error) {
 	c.Skills = index(l, "skills.toml", "スキル", skills.Skill, func(s Skill) string { return s.ID })
 	c.Equipment = index(l, "equipment.toml", "装備", equipment.Equipment, func(e Equipment) string { return e.ID })
 	c.Auras = index(l, "auras.toml", "オーラ", auras.Aura, func(a Aura) string { return a.ID })
+	c.Enemies = index(l, "enemies.toml", "敵", enemies.Enemy, func(e Enemy) string { return e.ID })
 
 	c.Rules.Battle.Favorable = map[battle.Kind]bool{}
 	for k, b := range c.Buffs {
@@ -51,6 +56,7 @@ func Load(fsys fs.FS) (*Catalog, error) {
 	l.checkSkills(skills.Skill)
 	l.checkEquipment(equipment.Equipment)
 	l.checkAuras(auras.Aura)
+	l.checkEnemies(c, enemies.Enemy)
 	if len(l.errs) > 0 {
 		return nil, errors.Join(l.errs...)
 	}

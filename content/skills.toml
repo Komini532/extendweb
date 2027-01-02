@@ -138,3 +138,121 @@ hit_bp = 10000
 ct = 5
 ict = 4
 effects = [{ at = "after_action", do = "grant", kind = "def_up", count = 3, turns = 3 }]
+
+# ここから敵専用のスキル。決まりはプレイヤーのスキルと同じ。
+
+[[skill]]
+id = "dash"
+name = "突っ込む"
+text = "なし"
+tag = "enemy"
+power_bp = 13000
+hit_bp = 9000
+ct = 1
+
+[[skill]]
+id = "brace"
+name = "力む"
+text = "自分に「攻撃力(上昇)」+3（2ターン）"
+tag = "enemy"
+hit_bp = 10000
+effects = [{ at = "after_action", do = "grant", kind = "atk_up", count = 3, turns = 2 }]
+
+[[skill]]
+id = "stomp"
+name = "踏み鳴らす"
+text = "自分に「攻撃力(上昇)」+2（2ターン）"
+tag = "enemy"
+hit_bp = 10000
+effects = [{ at = "after_action", do = "grant", kind = "atk_up", count = 2, turns = 2 }]
+
+[[skill]]
+id = "slam"
+name = "叩きつける"
+text = "なし"
+tag = "enemy"
+power_bp = 18000
+hit_bp = 10000
+ct = 2
+
+[[skill]]
+id = "big_swing"
+name = "大振り"
+text = "なし"
+tag = "enemy"
+power_bp = 14000
+hit_bp = 10000
+ct = 2
+
+[[skill]]
+id = "set_guard"
+name = "構える"
+text = "自分に「防御力(上昇)」+3（ターン中のみ）、「攻撃力(上昇)」+2（2ターン）"
+tag = "enemy"
+hit_bp = 10000
+effects = [
+  { at = "after_action", do = "grant", kind = "def_up", count = 3, turns = 1 },
+  { at = "after_action", do = "grant", kind = "atk_up", count = 2, turns = 2 },
+]
+
+[[skill]]
+id = "strike_back"
+name = "打ち返す"
+text = "なし"
+tag = "enemy"
+power_bp = 14000
+hit_bp = 10000
+
+[[skill]]
+id = "bite"
+name = "食らいつく"
+text = "与えたダメージの 30% 分、HP を回復する。残り HP を超えた分は含めない"
+tag = "enemy"
+power_bp = 10000
+hit_bp = 10000
+ct = 2
+effects = [{ at = "after_action", do = "lifesteal", bp = 3000 }]
+
+[[skill]]
+id = "tangle"
+name = "絡みつく"
+text = "相手に「防御力(低下)」+1（3ターン）"
+tag = "enemy"
+power_bp = 5000
+hit_bp = 10000
+effects = [{ at = "after_action", do = "grant", foe = true, kind = "def_down", count = 1, turns = 3 }]
+
+[[skill]]
+id = "follow_up"
+name = "追い打ち"
+text = "なし"
+tag = "enemy"
+power_bp = 14000
+hit_bp = 10000
+
+[[skill]]
+id = "flurry"
+name = "連打"
+text = "「再行動」+8（即時）"
+tag = "enemy"
+power_bp = 6000
+hit_bp = 10000
+effects = [{ at = "after_action", do = "grant", kind = "rerun", count = 8, instant = true }]
+
+[[skill]]
+id = "rampage"
+name = "大暴れ"
+text = "なし"
+tag = "enemy"
+power_bp = 20000
+hit_bp = 10000
+ct = 5
+ict = 4
+
+[[skill]]
+id = "rage"
+name = "荒れ狂う"
+text = "なし"
+tag = "enemy"
+power_bp = 12000
+hit_bp = 10000

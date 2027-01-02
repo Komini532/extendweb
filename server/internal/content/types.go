@@ -37,6 +37,38 @@ type AuraLevel struct {
 // MaxAuraLevel はオーラの最大の Lv。
 const MaxAuraLevel = 3
 
+// 敵の格。
+const (
+	RankZako   = "zako"
+	RankStrong = "strong"
+	RankBoss   = "boss"
+)
+
+// Enemy は敵。Traits は特性で、戦闘処理では祝福と同じものとして扱う。
+type Enemy struct {
+	ID      string          `toml:"id"`
+	Concept string          `toml:"concept"`
+	Rank    string          `toml:"rank"`
+	Exp     int             `toml:"exp"`
+	Skills  []string        `toml:"skills"`
+	Gear    []string        `toml:"gear"`
+	Traits  []battle.Effect `toml:"traits"`
+	Habit   []HabitRule     `toml:"habit"`
+}
+
+// HabitRule は行動の癖の1行。
+type HabitRule struct {
+	Skill string      `toml:"skill"`
+	When  battle.Cond `toml:"when"`
+}
+
+// Encounter は、HP と攻撃力を決めて出す敵。
+type Encounter struct {
+	Enemy  string `toml:"enemy"`
+	HP     int64  `toml:"hp"`
+	Attack int64  `toml:"attack"`
+}
+
 // Buff はバフの種類の説明。
 type Buff struct {
 	ID        battle.Kind `toml:"id"`
@@ -67,4 +99,5 @@ type Catalog struct {
 	Skills    map[string]Skill
 	Equipment map[string]Equipment
 	Auras     map[string]Aura
+	Enemies   map[string]Enemy
 }

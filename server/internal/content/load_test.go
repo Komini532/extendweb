@@ -22,7 +22,8 @@ func TestLoadRealContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eq(t, len(c.Skills), 13)
+	eq(t, len(c.Skills), 26)
+	eq(t, len(c.Enemies), 8)
 	eq(t, len(c.Equipment), 8)
 	eq(t, len(c.Buffs), 8)
 	eq(t, len(c.Auras), 16)
@@ -91,6 +92,11 @@ func TestLoadReportsPlace(t *testing.T) {
 		{"知らないレアリティ", [][3]string{{"auras.toml", `rarity = "rare"`, `rarity = "rear"`}}, []string{"auras.toml", "poppy", "rear"}},
 		{"オーラの Lv の数", [][3]string{{"auras.toml", "[[aura.levels]]\ntext = \"オーラの確率発生効果の発動率を100%にする\"\neffects = [{ at = \"passive\", do = \"reroll\", always = true }]\n", ""}}, []string{"auras.toml", "clover", "levels"}},
 		{"オーラの効果の誤り", [][3]string{{"auras.toml", "hp_max_bp = 1500", "hp_max_bp = 15000"}}, []string{"auras.toml", "Lv2", "fleabane", "hp_max_bp"}},
+		{"敵の知らない装備", [][3]string{{"enemies.toml", `gear = ["bell"]`, `gear = ["bel"]`}}, []string{"enemies.toml", "zako5", `"bel"`}},
+		{"敵の知らないスキル", [][3]string{{"enemies.toml", `"tangle", "follow_up"]`, `"tangle", "follow"]`}}, []string{"enemies.toml", "zako5", `"follow"`}},
+		{"癖が持っていないスキル", [][3]string{{"enemies.toml", `habit = [{ skill = "flurry" }]`, `habit = [{ skill = "rage" }]`}}, []string{"enemies.toml", "zako6", "rage"}},
+		{"癖の最後に条件がある", [][3]string{{"enemies.toml", `{ skill = "flurry" }`, `{ skill = "flurry", when = { turn_max = 3 } }`}}, []string{"enemies.toml", "zako6", "habit"}},
+		{"敵の知らない格", [][3]string{{"enemies.toml", `rank = "boss"`, `rank = "bos"`}}, []string{"enemies.toml", "boss", `"bos"`}},
 		{"経験値の数", [][3]string{{"rules.toml", "cap = 30", "cap = 31"}}, []string{"rules.toml", "need"}},
 		{"2つのファイル", [][3]string{{sk, "hit_bp = 7000", "hit_bp = 10001"}, {"rules.toml", "cap = 30", "cap = 31"}}, []string{sk, "rules.toml"}},
 		{"読めないファイルが2つ", [][3]string{{sk, "power_bp = 10000", "power_bp = ="}, {"rules.toml", "cap = 30", "cap = ="}}, []string{sk, "rules.toml"}},

@@ -1,0 +1,106 @@
+# 敵。名前と見た目は、素材を選ぶときに決める。
+# traits は特性（戦闘処理ではオーラと同じ祝福）、habit は行動の癖。
+# 癖は上から見て、条件を満たし、いま使える最初のものを選ぶ。最後の1つには条件を書かない。
+
+[[enemy]]
+id = "zako1"
+concept = "出だしだけ強い"
+rank = "zako"
+exp = 10
+skills = ["attack", "dash"]
+gear = ["watch"]
+traits = [{ at = "turn_start", do = "grant", when = { turn_max = 3 }, kind = "atk_up", count = 2, turns = 1 }]
+habit = [{ skill = "dash" }, { skill = "attack" }]
+
+[[enemy]]
+id = "zako2"
+concept = "溜めてから一撃"
+rank = "zako"
+exp = 10
+skills = ["attack", "brace", "slam"]
+gear = ["wallet"]
+traits = [{ at = "on_attack", do = "grant", when = { hp_min_bp = 5000 }, kind = "atk_up", count = 2, instant = true }]
+habit = [
+  { skill = "brace", when = { turn_mod = 3, turn_rem = [1] } },
+  { skill = "slam", when = { turn_mod = 3, turn_rem = [2] } },
+  { skill = "attack" },
+]
+
+[[enemy]]
+id = "zako3"
+concept = "守りと攻めが交互"
+rank = "zako"
+exp = 10
+skills = ["attack", "set_guard", "strike_back"]
+gear = ["pot"]
+traits = [{ at = "turn_start", do = "grant", when = { turn_mod = 2, turn_rem = [0] }, kind = "atk_up", count = 2, turns = 1 }]
+habit = [
+  { skill = "set_guard", when = { turn_mod = 2, turn_rem = [1] } },
+  { skill = "strike_back" },
+]
+
+[[enemy]]
+id = "zako4"
+concept = "手負いが危険"
+rank = "zako"
+exp = 10
+skills = ["attack", "bite"]
+gear = ["scale"]
+traits = [{ at = "on_attack", do = "grant", when = { hp_max_bp = 5000 }, kind = "atk_up", count = 3, instant = true }]
+habit = [
+  { skill = "bite", when = { hp_max_bp = 5000 } },
+  { skill = "attack" },
+]
+
+[[enemy]]
+id = "zako5"
+concept = "弱らせて追い打ち"
+rank = "zako"
+exp = 10
+skills = ["attack", "tangle", "follow_up"]
+gear = ["bell"]
+traits = [{ at = "on_attack", do = "grant", when = { foe_unfavorable = true }, kind = "atk_up", count = 2, instant = true }]
+habit = [
+  { skill = "tangle", when = { foe_lacks = "def_down" } },
+  { skill = "follow_up" },
+]
+
+[[enemy]]
+id = "zako6"
+concept = "手数で押す"
+rank = "zako"
+exp = 10
+skills = ["attack", "flurry"]
+gear = ["die"]
+traits = [{ at = "battle_start", do = "grant", kind = "atk_up", count = 1, lasting = true }]
+habit = [{ skill = "flurry" }]
+
+[[enemy]]
+id = "strong"
+concept = "長引くほど強い"
+rank = "strong"
+exp = 30
+skills = ["attack", "rampage"]
+gear = ["wallet"]
+traits = [{ at = "turn_start", do = "grant", scale = "turn", cap = 6, kind = "atk_up", turns = 1 }]
+habit = [{ skill = "rampage" }, { skill = "attack" }]
+
+[[enemy]]
+id = "boss"
+concept = "段階で癖が変わる"
+rank = "boss"
+exp = 100
+skills = ["attack", "stomp", "big_swing", "tangle", "follow_up", "rage"]
+gear = ["watch", "wallet"]
+traits = [
+  { at = "on_attack", do = "grant", kind = "atk_up", count = 2, instant = true },
+  { at = "on_attack", do = "grant", when = { hp_max_bp = 3000 }, kind = "atk_up", count = 2, instant = true },
+]
+habit = [
+  { skill = "rage", when = { hp_max_bp = 3000 } },
+  { skill = "tangle", when = { hp_max_bp = 6000, foe_lacks = "def_down" } },
+  { skill = "follow_up", when = { hp_max_bp = 6000 } },
+  { skill = "stomp", when = { turn_mod = 3, turn_rem = [1] } },
+  { skill = "big_swing", when = { turn_mod = 3, turn_rem = [2] } },
+  { skill = "attack" },
+]

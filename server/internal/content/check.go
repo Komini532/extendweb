@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 
 	"github.com/komini532/extendweb/server/internal/battle"
@@ -113,6 +114,49 @@ func (l *loader) checkAuras(auras []Aura) {
 		for i, lv := range a.Levels {
 			l.checkEffects(file, fmt.Sprintf("Lv%d のオーラ", i+1), a.ID, lv.Effects, blessingEffects)
 		}
+	}
+}
+
+func (l *loader) checkEnemies(c *Catalog, enemies []Enemy) {
+	const file, kind = "enemies.toml", "敵"
+	for _, e := range enemies {
+		if !slices.Contains([]string{RankZako, RankStrong, RankBoss}, e.Rank) {
+			l.fail(file, kind, e.ID, "知らない rank: %q", e.Rank)
+		}
+		if e.Exp < 0 {
+			l.fail(file, kind, e.ID, "exp が負: %d", e.Exp)
+		}
+		always := false // いつでも使えるスキルがあるか
+		for i, id := range e.Skills {
+			sk, ok := c.Skills[id]
+			if !ok {
+				l.fail(file, kind, e.ID, "存在しないスキル: %q", id)
+			}
+			if slices.Contains(e.Skills[:i], id) {
+				l.fail(file, kind, e.ID, "同じスキルが2つある: %q", id)
+			}
+			always = always || ok && sk.CT == 0 && sk.ICT == 0
+		}
+		if !always {
+			l.fail(file, kind, e.ID, "ct も ict もないスキルが1つは必要")
+		}
+		for _, id := range e.Gear {
+			if _, ok := c.Equipment[id]; !ok {
+				l.fail(file, kind, e.ID, "存在しない装備: %q", id)
+			}
+		}
+		for i, h := range e.Habit {
+			if !slices.Contains(e.Skills, h.Skill) {
+				l.fail(file, kind, e.ID, "habit の %d 番目のスキルを持っていない: %q", i+1, h.Skill)
+			}
+			for _, msg := range condErrors(h.When) {
+				l.fail(file, kind, e.ID, "habit の %d 番目: %s", i+1, msg)
+			}
+		}
+		if n := len(e.Habit); n == 0 || !reflect.ValueOf(e.Habit[n-1].When).IsZero() {
+			l.fail(file, kind, e.ID, "habit の最後には、条件のない行を書く")
+		}
+		l.checkEffects(file, kind, e.ID, e.Traits, blessingEffects)
 	}
 }
 
