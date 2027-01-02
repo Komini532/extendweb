@@ -666,6 +666,7 @@ server/
     battle/        戦闘処理。通信・DB・画面を知らない
     number/        倍率の計算と上限の処理
     run/           道中、バフ、祭壇
+    sim/           自動で遊ぶ方針と集計。simulate だけが使う
     match/         PvP の相手探しと対戦の進行
     account/       ログイン
     content/       定義ファイルの読み込みと検査
