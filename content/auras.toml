@@ -1,0 +1,231 @@
+# 祝福（オーラ）。同じオーラを重ねると Lv が上がり、その Lv の効果に置き換わる。
+
+[[aura]]
+id = "sunflower"
+name = "ヒマワリ"
+rarity = "common"
+[[aura.levels]]
+text = "戦闘開始時、50%の確率で「攻撃力(上昇)」+1 (3ターン)"
+effects = [{ at = "battle_start", do = "grant", chance_bp = 5000, kind = "atk_up", count = 1, turns = 3 }]
+[[aura.levels]]
+text = "戦闘開始時、50%の確率で「攻撃力(上昇)」+2 (3ターン)"
+effects = [{ at = "battle_start", do = "grant", chance_bp = 5000, kind = "atk_up", count = 2, turns = 3 }]
+[[aura.levels]]
+text = "戦闘開始時、50%の確率で「攻撃力(上昇)」+3 (3ターン)"
+effects = [{ at = "battle_start", do = "grant", chance_bp = 5000, kind = "atk_up", count = 3, turns = 3 }]
+
+[[aura]]
+id = "dandelion"
+name = "タンポポ"
+rarity = "common"
+[[aura.levels]]
+text = "戦闘開始時、50%の確率で「防御力(上昇)」+1 (3ターン)"
+effects = [{ at = "battle_start", do = "grant", chance_bp = 5000, kind = "def_up", count = 1, turns = 3 }]
+[[aura.levels]]
+text = "戦闘開始時、50%の確率で「防御力(上昇)」+2 (3ターン)"
+effects = [{ at = "battle_start", do = "grant", chance_bp = 5000, kind = "def_up", count = 2, turns = 3 }]
+[[aura.levels]]
+text = "戦闘開始時、50%の確率で「防御力(上昇)」+3 (3ターン)"
+effects = [{ at = "battle_start", do = "grant", chance_bp = 5000, kind = "def_up", count = 3, turns = 3 }]
+
+[[aura]]
+id = "fleabane"
+name = "ハルジオン"
+rarity = "common"
+[[aura.levels]]
+text = "現在HPが10%以下のとき、攻撃時、「攻撃力(上昇)」+2 (即時)"
+effects = [{ at = "on_attack", do = "grant", when = { hp_max_bp = 1000 }, kind = "atk_up", count = 2, instant = true }]
+[[aura.levels]]
+text = "現在HPが15%以下のとき、攻撃時、「攻撃力(上昇)」+2 (即時)"
+effects = [{ at = "on_attack", do = "grant", when = { hp_max_bp = 1500 }, kind = "atk_up", count = 2, instant = true }]
+[[aura.levels]]
+text = "現在HPが25%以下のとき、攻撃時、「攻撃力(上昇)」+3 (即時)"
+effects = [{ at = "on_attack", do = "grant", when = { hp_max_bp = 2500 }, kind = "atk_up", count = 3, instant = true }]
+
+[[aura]]
+id = "dayflower"
+name = "ツユクサ"
+rarity = "common"
+[[aura.levels]]
+text = "戦闘開始時、「攻撃力(上昇)」+1 (1ターン)"
+effects = [{ at = "battle_start", do = "grant", kind = "atk_up", count = 1, turns = 1 }]
+[[aura.levels]]
+text = "戦闘開始時、「攻撃力(上昇)」+2 (1ターン)"
+effects = [{ at = "battle_start", do = "grant", kind = "atk_up", count = 2, turns = 1 }]
+[[aura.levels]]
+text = "戦闘開始時、「攻撃力(上昇)」+4 (1ターン)"
+effects = [{ at = "battle_start", do = "grant", kind = "atk_up", count = 4, turns = 1 }]
+
+[[aura]]
+id = "horsetail"
+name = "スギナ"
+rarity = "common"
+[[aura.levels]]
+text = "ターン開始時、「防御力(上昇)」+(戦闘中の攻撃スキルの使用回数・最大2) (1ターン)"
+effects = [{ at = "turn_start", do = "grant", kind = "def_up", scale = "attack_uses", cap = 2, turns = 1 }]
+[[aura.levels]]
+text = "ターン開始時、「防御力(上昇)」+(戦闘中の攻撃スキルの使用回数・最大3) (1ターン)"
+effects = [{ at = "turn_start", do = "grant", kind = "def_up", scale = "attack_uses", cap = 3, turns = 1 }]
+[[aura.levels]]
+text = "ターン開始時、「防御力(上昇)」+(戦闘中の攻撃スキルの使用回数・最大4) (1ターン)"
+effects = [{ at = "turn_start", do = "grant", kind = "def_up", scale = "attack_uses", cap = 4, turns = 1 }]
+
+[[aura]]
+id = "poppy"
+name = "ヒナゲシ"
+rarity = "rare"
+[[aura.levels]]
+text = "戦闘終了時、HPを5%回復"
+effects = [{ at = "battle_end", do = "heal", bp = 500 }]
+[[aura.levels]]
+text = "戦闘終了時、HPを7%回復"
+effects = [{ at = "battle_end", do = "heal", bp = 700 }]
+[[aura.levels]]
+text = "戦闘終了時、HPを10%回復"
+effects = [{ at = "battle_end", do = "heal", bp = 1000 }]
+
+[[aura]]
+id = "woodsorrel"
+name = "カタバミ"
+rarity = "rare"
+[[aura.levels]]
+text = "奇数ターンの開始時、「攻撃力(上昇)」+2 (1ターン)"
+effects = [{ at = "turn_start", do = "grant", when = { turn_mod = 2, turn_rem = [1] }, kind = "atk_up", count = 2, turns = 1 }]
+[[aura.levels]]
+text = "奇数ターンの開始時、「攻撃力(上昇)」+2 (1ターン)。偶数ターンの開始時、「防御力(上昇)」+1 (1ターン)"
+effects = [
+  { at = "turn_start", do = "grant", when = { turn_mod = 2, turn_rem = [1] }, kind = "atk_up", count = 2, turns = 1 },
+  { at = "turn_start", do = "grant", when = { turn_mod = 2, turn_rem = [0] }, kind = "def_up", count = 1, turns = 1 },
+]
+[[aura.levels]]
+text = "奇数ターンの行動前、「攻撃力(上昇)」+2 (1ターン)。偶数ターンの開始時、「防御力(上昇)」+1 (1ターン)"
+effects = [
+  { at = "before_action", do = "grant", when = { turn_mod = 2, turn_rem = [1] }, kind = "atk_up", count = 2, turns = 1 },
+  { at = "turn_start", do = "grant", when = { turn_mod = 2, turn_rem = [0] }, kind = "def_up", count = 1, turns = 1 },
+]
+
+[[aura]]
+id = "thistle"
+name = "アザミ"
+rarity = "rare"
+[[aura.levels]]
+text = "30%の確率で、相手から受けたダメージの8%を相手に与える。相手の攻撃で戦闘不能になった場合は不発"
+effects = [{ at = "on_struck", do = "reflect", chance_bp = 3000, bp = 800 }]
+[[aura.levels]]
+text = "30%の確率で、相手から受けたダメージの11%を相手に与える。相手の攻撃で戦闘不能になった場合は不発"
+effects = [{ at = "on_struck", do = "reflect", chance_bp = 3000, bp = 1100 }]
+[[aura.levels]]
+text = "30%の確率で、相手から受けたダメージの15%を相手に与える。相手の攻撃で戦闘不能になった場合は不発"
+effects = [{ at = "on_struck", do = "reflect", chance_bp = 3000, bp = 1500 }]
+
+[[aura]]
+id = "plantain"
+name = "オオバコ"
+rarity = "rare"
+[[aura.levels]]
+text = "相手から攻撃を受けたとき、50%の確率で「防御力(上昇)」+1 (2ターン)"
+effects = [{ at = "on_struck", do = "grant", chance_bp = 5000, kind = "def_up", count = 1, turns = 2 }]
+[[aura.levels]]
+text = "相手から攻撃を受けたとき、50%の確率で「防御力(上昇)」+1 (3ターン)"
+effects = [{ at = "on_struck", do = "grant", chance_bp = 5000, kind = "def_up", count = 1, turns = 3 }]
+[[aura.levels]]
+text = "相手から攻撃を受けたとき、50%の確率で「防御力(上昇)」+1 (4ターン)"
+effects = [{ at = "on_struck", do = "grant", chance_bp = 5000, kind = "def_up", count = 1, turns = 4 }]
+
+[[aura]]
+id = "pampas"
+name = "ススキ"
+rarity = "rare"
+[[aura.levels]]
+text = "戦闘開始から3ターン目までのターン開始時、「攻撃力(上昇)」+(現在ターン数・最大2) (1ターン)"
+effects = [{ at = "turn_start", do = "grant", when = { turn_max = 3 }, kind = "atk_up", scale = "turn", cap = 2, turns = 1 }]
+[[aura.levels]]
+text = "戦闘開始から3ターン目までのターン開始時、「攻撃力(上昇)」+(現在ターン数・最大3) (1ターン)"
+effects = [{ at = "turn_start", do = "grant", when = { turn_max = 3 }, kind = "atk_up", scale = "turn", cap = 3, turns = 1 }]
+[[aura.levels]]
+text = "ターン開始時、「攻撃力(上昇)」+(現在ターン数・最大5) (1ターン)"
+effects = [{ at = "turn_start", do = "grant", kind = "atk_up", scale = "turn", cap = 5, turns = 1 }]
+
+[[aura]]
+id = "butterfly"
+name = "チョウ"
+rarity = "epic"
+[[aura.levels]]
+text = "戦闘開始時、最大HPの8%分の「バリア」を付与 (3ターン)"
+effects = [{ at = "battle_start", do = "barrier", bp = 800, turns = 3 }]
+[[aura.levels]]
+text = "戦闘開始時、最大HPの11%分の「バリア」を付与 (3ターン)"
+effects = [{ at = "battle_start", do = "barrier", bp = 1100, turns = 3 }]
+[[aura.levels]]
+text = "戦闘開始時、最大HPの15%分の「バリア」を付与 (3ターン)"
+effects = [{ at = "battle_start", do = "barrier", bp = 1500, turns = 3 }]
+
+[[aura]]
+id = "ladybug"
+name = "テントウムシ"
+rarity = "epic"
+[[aura.levels]]
+text = "戦闘開始時、「運」+3 (戦闘中永続)"
+effects = [{ at = "battle_start", do = "grant", kind = "luck", count = 3, lasting = true }]
+[[aura.levels]]
+text = "戦闘開始時、「運」+4 (戦闘中永続)"
+effects = [{ at = "battle_start", do = "grant", kind = "luck", count = 4, lasting = true }]
+[[aura.levels]]
+text = "戦闘開始時、「運」+7 (戦闘中永続)"
+effects = [{ at = "battle_start", do = "grant", kind = "luck", count = 7, lasting = true }]
+
+[[aura]]
+id = "dragonfly"
+name = "トンボ"
+rarity = "epic"
+[[aura.levels]]
+text = "非攻撃スキル使用時、「再行動」+2 (即時)"
+effects = [{ at = "on_support", do = "grant", kind = "rerun", count = 2, instant = true }]
+[[aura.levels]]
+text = "非攻撃スキル使用時、「再行動」+4 (即時)"
+effects = [{ at = "on_support", do = "grant", kind = "rerun", count = 4, instant = true }]
+[[aura.levels]]
+text = "非攻撃スキル使用時、「再行動」+7 (即時)"
+effects = [{ at = "on_support", do = "grant", kind = "rerun", count = 7, instant = true }]
+
+[[aura]]
+id = "bee"
+name = "ミツバチ"
+rarity = "epic"
+[[aura.levels]]
+text = "ターン終了時に切れる祝福バフがあるとき、10%の確率で1ターン延長する。効果対象は1個まで"
+effects = [{ at = "turn_end", do = "extend", chance_bp = 1000 }]
+[[aura.levels]]
+text = "ターン終了時に切れる祝福バフがあるとき、30%の確率で1ターン延長する。効果対象は1個まで"
+effects = [{ at = "turn_end", do = "extend", chance_bp = 3000 }]
+[[aura.levels]]
+text = "ターン終了時に切れる祝福バフがあるとき、50%の確率で1ターン延長する。効果対象は1個まで"
+effects = [{ at = "turn_end", do = "extend", chance_bp = 5000 }]
+
+[[aura]]
+id = "clover"
+name = "四葉のクローバー"
+rarity = "mythic"
+[[aura.levels]]
+text = "オーラの確率発生効果の発動率を1回再抽選程度に引き上げる"
+effects = [{ at = "passive", do = "reroll", count = 1 }]
+[[aura.levels]]
+text = "オーラの確率発生効果の発動率を2回再抽選程度に引き上げる"
+effects = [{ at = "passive", do = "reroll", count = 2 }]
+[[aura.levels]]
+text = "オーラの確率発生効果の発動率を100%にする"
+effects = [{ at = "passive", do = "reroll", always = true }]
+
+[[aura]]
+id = "daybreak"
+name = "黎明"
+rarity = "mythic"
+[[aura.levels]]
+text = "相手の攻撃で致命的なダメージを受けたとき、50%の確率で、1回までHP1で耐える"
+effects = [{ at = "lethal", do = "endure", chance_bp = 5000 }]
+[[aura.levels]]
+text = "相手の攻撃で致命的なダメージを受けたとき、1回までHP1で耐える"
+effects = [{ at = "lethal", do = "endure" }]
+[[aura.levels]]
+text = "相手の攻撃で致命的なダメージを受けたとき、1回までHP1で耐える。1度発動した後は、10%の確率で何度でもHP1で耐える"
+effects = [{ at = "lethal", do = "endure", again_bp = 1000 }]

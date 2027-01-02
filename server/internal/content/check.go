@@ -7,6 +7,9 @@ import (
 	"github.com/komini532/extendweb/server/internal/battle"
 )
 
+// Rarities はオーラのレアリティ。出やすい順に並べる。
+var Rarities = []string{"common", "rare", "epic", "mythic"}
+
 var tags = []string{"attack", "charge", "guard", "none", "enemy"}
 
 // 働きごとに、書いてよい時期。ここにない組み合わせは、戦闘処理が見ないので誤りとする。
@@ -21,6 +24,16 @@ var (
 	gearEffects = timing{
 		battle.DoModifier: {battle.AtPassive},
 		battle.DoLoseHP:   {battle.AtAfterAction},
+	}
+	blessingEffects = timing{
+		battle.DoGrant: {battle.AtBattleStart, battle.AtTurnStart, battle.AtBeforeAction, battle.AtOnAttack,
+			battle.AtAfterAction, battle.AtOnSupport, battle.AtOnStruck},
+		battle.DoHeal:    {battle.AtBattleEnd},
+		battle.DoReflect: {battle.AtOnStruck},
+		battle.DoBarrier: {battle.AtBattleStart},
+		battle.DoExtend:  {battle.AtTurnEnd},
+		battle.DoEndure:  {battle.AtLethal},
+		battle.DoReroll:  {battle.AtPassive},
 	}
 )
 
@@ -85,6 +98,21 @@ func (l *loader) checkSkills(skills []Skill) {
 func (l *loader) checkEquipment(items []Equipment) {
 	for _, e := range items {
 		l.checkEffects("equipment.toml", "装備", e.ID, e.Effects, gearEffects)
+	}
+}
+
+func (l *loader) checkAuras(auras []Aura) {
+	const file, kind = "auras.toml", "オーラ"
+	for _, a := range auras {
+		if !slices.Contains(Rarities, a.Rarity) {
+			l.fail(file, kind, a.ID, "知らない rarity: %q", a.Rarity)
+		}
+		if len(a.Levels) != MaxAuraLevel {
+			l.fail(file, kind, a.ID, "levels は %d つ必要だが、%d つある", MaxAuraLevel, len(a.Levels))
+		}
+		for i, lv := range a.Levels {
+			l.checkEffects(file, fmt.Sprintf("Lv%d のオーラ", i+1), a.ID, lv.Effects, blessingEffects)
+		}
 	}
 }
 

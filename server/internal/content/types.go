@@ -20,6 +20,23 @@ type Equipment struct {
 	Effects []battle.Effect `toml:"effects"`
 }
 
+// Aura は道中で得る祝福。Levels[0] が Lv1。
+type Aura struct {
+	ID     string      `toml:"id"`
+	Name   string      `toml:"name"`
+	Rarity string      `toml:"rarity"`
+	Levels []AuraLevel `toml:"levels"`
+}
+
+// AuraLevel は、その Lv のときだけ働く効果。
+type AuraLevel struct {
+	Text    string          `toml:"text"`
+	Effects []battle.Effect `toml:"effects"`
+}
+
+// MaxAuraLevel はオーラの最大の Lv。
+const MaxAuraLevel = 3
+
 // Buff はバフの種類の説明。
 type Buff struct {
 	ID        battle.Kind `toml:"id"`
@@ -49,4 +66,5 @@ type Catalog struct {
 	Buffs     map[battle.Kind]Buff
 	Skills    map[string]Skill
 	Equipment map[string]Equipment
+	Auras     map[string]Aura
 }

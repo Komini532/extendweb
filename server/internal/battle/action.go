@@ -14,6 +14,7 @@ type action struct {
 	instant []Buff // この行動にだけ働くバフ
 	hit     bool
 	dealt   int64 // 実際に減らした相手の HP
+	shown   int64 // 画面に出すダメージ
 }
 
 // act は1人の行動を処理し、再行動が当たったかを返す。
@@ -37,6 +38,13 @@ func (e *engine) act(side int, sk Skill) bool {
 		e.apply(a, AtAfterAction, DoLoseHP)
 		e.over(side)
 		return false
+	}
+	if attacks && a.hit {
+		e.struck(1-side, a.shown)
+		if me.HP == 0 { // 反撃で倒れた
+			e.over(1 - side)
+			return false
+		}
 	}
 	e.apply(a, AtAfterAction, DoLifesteal)
 	if attacks {
@@ -72,13 +80,21 @@ func (e *engine) attack(a *action) {
 	})
 	target := &e.s.Sides[1-a.side]
 	before := target.HP
-	target.HP = number.Add(target.HP, -dmg)
+	loss := e.absorb(1-a.side, dmg)
+	endured := loss >= target.HP && e.endure(1-a.side)
+	if endured {
+		loss = target.HP - 1
+	}
+	target.HP = number.Add(target.HP, -loss)
 	target.HitThisTurn = true
-	a.dealt = before - target.HP
+	a.dealt, a.shown = before-target.HP, dmg
 	e.emit(Event{
 		Type: EvHit, Side: a.side, Skill: a.skill.ID, Damage: dmg, Lucky: lucky, Final: target.HP == 0,
 		Gear: [2]int{count(atkGear, AtkUp) - count(atkGear, AtkDown), count(defGear, DefUp) - count(defGear, DefDown)},
 	})
+	if endured {
+		e.emit(Event{Type: EvEndure, Side: 1 - a.side})
+	}
 }
 
 // gear は、いま働いている装備の効果を、枠「装力」のバフとして返す。

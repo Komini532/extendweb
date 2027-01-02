@@ -11,8 +11,20 @@ func (e *engine) fire(at string, side int) { e.fireSkill(at, side, "") }
 
 func (e *engine) fireSkill(at string, side int, skillID string) {
 	for _, ef := range e.cfg.Sides[side].Blessings {
-		if ef.At == at && ef.Do == DoGrant && Holds(e.cfg, e.s, side, skillID, ef.When) {
+		if ef.At != at || !Holds(e.cfg, e.s, side, skillID, ef.When) {
+			continue
+		}
+		switch ef.Do {
+		case DoGrant:
 			e.grant(ef, Blessing, side, nil)
+		case DoBarrier:
+			e.barrier(ef, side)
+		case DoExtend:
+			e.extend(ef, side)
+		case DoHeal:
+			if e.chance(ef.Chance, Blessing, side) {
+				e.heal(side, number.Portion(e.cfg.Sides[side].MaxHP, ef.BP))
+			}
 		}
 	}
 }
@@ -53,7 +65,7 @@ func (e *engine) grant(ef Effect, slot Slot, side int, a *action) {
 	case ScaleAttackUses:
 		n = min(f.AttackUses, ef.Cap)
 	}
-	if n == 0 || ef.Chance > 0 && !roll(e.rng, ef.Chance) {
+	if n == 0 || !e.chance(ef.Chance, slot, side) {
 		return
 	}
 	b := Buff{Kind: ef.Kind, Slot: slot, Count: n, Turns: ef.Turns}
@@ -67,6 +79,110 @@ func (e *engine) grant(ef Effect, slot Slot, side int, a *action) {
 	}
 	e.s.Sides[to].Buffs = append(e.s.Sides[to].Buffs, b)
 	e.emit(Event{Type: EvBuff, Side: to, Kind: b.Kind, Count: n})
+}
+
+// chance は効果の確率を抽選する。0 は必ず働く。
+// 祝福の確率は、reroll を持っていれば外れたときに引き直す。
+func (e *engine) chance(bp int, slot Slot, side int) bool {
+	if bp == 0 {
+		return true
+	}
+	tries := 1
+	if slot == Blessing {
+		for _, ef := range e.cfg.Sides[side].Blessings {
+			if ef.Do != DoReroll {
+				continue
+			}
+			if ef.Always {
+				return true
+			}
+			tries += ef.Count
+		}
+	}
+	for range tries {
+		if roll(e.rng, bp) {
+			return true
+		}
+	}
+	return false
+}
+
+// barrier は、最大 HP の割合だけダメージを肩代わりするバフを付ける。
+func (e *engine) barrier(ef Effect, side int) {
+	if !e.chance(ef.Chance, Blessing, side) {
+		return
+	}
+	amount := number.Portion(e.cfg.Sides[side].MaxHP, ef.BP)
+	f := &e.s.Sides[side]
+	f.Buffs = append(f.Buffs, Buff{Kind: Barrier, Slot: Blessing, Count: 1, Turns: ef.Turns, Amount: amount})
+	e.emit(Event{Type: EvBuff, Side: side, Kind: Barrier, Count: 1, Amount: amount})
+}
+
+// extend は、このターンで切れる祝福のバフを1つだけ、1ターン延ばす。
+func (e *engine) extend(ef Effect, side int) {
+	f := &e.s.Sides[side]
+	var at []int
+	for i, b := range f.Buffs {
+		if b.Slot == Blessing && b.Turns == 1 {
+			at = append(at, i)
+		}
+	}
+	if len(at) > 0 && e.chance(ef.Chance, Blessing, side) {
+		f.Buffs[at[pickOne(e.rng, len(at))]].Turns++
+	}
+}
+
+// endure は、致命的な攻撃に HP 1 で耐えるかを抽選する。
+func (e *engine) endure(side int) bool {
+	f := &e.s.Sides[side]
+	for _, ef := range e.cfg.Sides[side].Blessings {
+		if ef.Do != DoEndure {
+			continue
+		}
+		if f.Endured > 0 && ef.AgainBP == 0 {
+			continue
+		}
+		bp := ef.Chance
+		if f.Endured > 0 {
+			bp = ef.AgainBP
+		}
+		if e.chance(bp, Blessing, side) {
+			f.Endured++
+			return true
+		}
+	}
+	return false
+}
+
+// absorb は、ダメージをバリアに受けさせ、残りを返す。
+func (e *engine) absorb(side int, dmg int64) int64 {
+	f := &e.s.Sides[side]
+	for i := range f.Buffs {
+		if b := &f.Buffs[i]; b.Kind == Barrier {
+			took := min(b.Amount, dmg)
+			b.Amount -= took
+			dmg -= took
+		}
+	}
+	f.Buffs = slices.DeleteFunc(f.Buffs, func(b Buff) bool { return b.Kind == Barrier && b.Amount == 0 })
+	return dmg
+}
+
+// struck は、攻撃を受けて倒れなかった側の効果を処理する。反撃は定数のダメージで、攻撃として扱わない。
+func (e *engine) struck(side int, shown int64) {
+	for _, ef := range e.cfg.Sides[side].Blessings {
+		if ef.At != AtOnStruck || ef.Do != DoReflect || !Holds(e.cfg, e.s, side, "", ef.When) || !e.chance(ef.Chance, Blessing, side) {
+			continue
+		}
+		amount := number.Portion(shown, ef.BP)
+		e.emit(Event{Type: EvReflect, Side: side, Amount: amount})
+		foe := &e.s.Sides[1-side]
+		foe.HP = number.Add(foe.HP, -e.absorb(1-side, amount))
+		if foe.HP == 0 {
+			return
+		}
+	}
+	e.fire(AtOnStruck, side)
 }
 
 // dispel は、有利な地力のバフから等しい確率で1つ選び、付与1回分をまとめて外す。

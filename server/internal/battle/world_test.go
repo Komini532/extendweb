@@ -139,3 +139,13 @@ func (w *world) has(side int, k battle.Kind, slot battle.Slot) int {
 	}
 	return n
 }
+
+// aura は、側 side にオーラを Lv lv で付ける。start の前に呼ぶ。
+func (w *world) aura(side int, id string, lv int) *world {
+	a, ok := w.c.Auras[id]
+	if !ok {
+		w.t.Fatalf("オーラ %q がない", id)
+	}
+	w.cfg.Sides[side].Blessings = append(w.cfg.Sides[side].Blessings, a.Levels[lv-1].Effects...)
+	return w
+}

@@ -25,6 +25,7 @@ func TestLoadRealContent(t *testing.T) {
 	eq(t, len(c.Skills), 13)
 	eq(t, len(c.Equipment), 8)
 	eq(t, len(c.Buffs), 8)
+	eq(t, len(c.Auras), 16)
 	eq(t, len(c.Rules.Level.Need), 29)
 	eq(t, c.Rules.Level.Need[28], 8410)
 	eq(t, c.Rules.Battle.StackBP, 5000)
@@ -87,6 +88,9 @@ func TestLoadReportsPlace(t *testing.T) {
 		{"期間が2つある付与", [][3]string{{sk, "count = 1, turns = 2", "count = 1, turns = 2, instant = true"}}, []string{sk, "rising", "turns"}},
 		{"個数のない付与", [][3]string{{sk, "count = 1, turns = 2", "turns = 2"}}, []string{sk, "rising", "count"}},
 		{"ターンの余り", [][3]string{{"equipment.toml", "turn_rem = [1, 2]", "turn_rem = [1, 3]"}}, []string{"equipment.toml", "watch", "turn_rem"}},
+		{"知らないレアリティ", [][3]string{{"auras.toml", `rarity = "rare"`, `rarity = "rear"`}}, []string{"auras.toml", "poppy", "rear"}},
+		{"オーラの Lv の数", [][3]string{{"auras.toml", "[[aura.levels]]\ntext = \"オーラの確率発生効果の発動率を100%にする\"\neffects = [{ at = \"passive\", do = \"reroll\", always = true }]\n", ""}}, []string{"auras.toml", "clover", "levels"}},
+		{"オーラの効果の誤り", [][3]string{{"auras.toml", "hp_max_bp = 1500", "hp_max_bp = 15000"}}, []string{"auras.toml", "Lv2", "fleabane", "hp_max_bp"}},
 		{"経験値の数", [][3]string{{"rules.toml", "cap = 30", "cap = 31"}}, []string{"rules.toml", "need"}},
 		{"2つのファイル", [][3]string{{sk, "hit_bp = 7000", "hit_bp = 10001"}, {"rules.toml", "cap = 30", "cap = 31"}}, []string{sk, "rules.toml"}},
 		{"読めないファイルが2つ", [][3]string{{sk, "power_bp = 10000", "power_bp = ="}, {"rules.toml", "cap = 30", "cap = ="}}, []string{sk, "rules.toml"}},

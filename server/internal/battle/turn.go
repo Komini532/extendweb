@@ -160,6 +160,9 @@ func (e *engine) run() {
 
 func (e *engine) endTurn() {
 	s := e.s
+	for side := range s.Sides {
+		e.fire(AtTurnEnd, side)
+	}
 	for i := range s.Sides {
 		f := &s.Sides[i]
 		f.Buffs = slices.DeleteFunc(f.Buffs, func(b Buff) bool { return b.Turns == 1 })
@@ -186,6 +189,7 @@ func (e *engine) endTurn() {
 func (e *engine) over(winner int) {
 	s := e.s
 	s.Over, s.Winner, s.Queued = true, winner, nil
+	e.fire(AtBattleEnd, winner)
 	e.emit(Event{Type: EvOver, Side: winner})
 }
 
